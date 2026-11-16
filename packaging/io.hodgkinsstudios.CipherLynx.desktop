@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=CipherLynx
+GenericName=Atari Lynx Emulator
+Comment=Experimental Atari Lynx emulator by HodgkinsStudios
+Exec=CipherLynx
+TryExec=CipherLynx
+Icon=io.hodgkinsstudios.CipherLynx
+Terminal=false
+Categories=Game;Emulator;
+StartupNotify=true

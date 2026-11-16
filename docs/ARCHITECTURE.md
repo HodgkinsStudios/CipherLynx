@@ -1,0 +1,46 @@
+# CipherLynx — Architecture
+
+**Version:** v0.1 experimental developer preview · **Primary environment:** C++17 / Ubuntu Linux
+
+## Separation of concerns
+
+```text
+GTK3 desktop frontend ─── SDL2 keyboard/gamepad/audio
+           │
+           ▼
+   CoreClient (C ABI)
+           │
+           ▼
+  libCipherLynxCore.so.1
+           ├─ 65SC02 interpreter / IRQ dispatch
+           ├─ Memory bus, MAPCTL and cartridge access
+           ├─ Mikey timers, LCD scanout, audio, serial TX
+           ├─ Suzy mathematics, sprite/collision, staged DMA
+           └─ CartridgeArchive (ZIP Store/Deflate via zlib)
+```
+
+The GUI links through the public `include/cipherlynx/core_api.h` entry points. Core consumers need not link GTK or SDL2. The shared library exports the 34 public `cl_*` functions of ABI major 1. Its `.so` SONAME is 1, and it links dynamically against zlib for ZIP loading.
+
+## Source responsibilities
+
+| Path | Responsibility |
+|---|---|
+| `src/core/Cpu65SC02.cpp` | 65SC02 instruction execution and nominal timing |
+| `src/core/CipherLynxCore.cpp` and `.hpp` | Machine state, cartridge, memory mapping, scheduling |
+| `src/core/Hardware.cpp` | Mikey register and timer/display behavior |
+| `src/core/MikeyAudio.cpp` | Provisional 4-channel audio/PCM model |
+| `src/core/SpriteEngine.cpp` | Partial sprite decode, collisions, and staged DMA |
+| `src/core/SuzyMath.cpp` | Suzy arithmetic support |
+| `src/core/CartridgeArchive.cpp` | Validated single-game ZIP parsing and inflation |
+| `src/core/CoreAPI.cpp` | Public stable C-callable ABI adapter |
+| `src/frontend/` | GTK3 windows/menus, video, controller inputs, SDL2 audio |
+| `tests/` | Headless regression and API/front-end adapter tests |
+| `tools/` | Optional developer-only diagnostics |
+
+## Timing and fidelity disclaimer
+
+The CPU scheduler, shared-bus arbitration, sprite FIFO, display DMA and analog audio approximation do **not** establish cycle accuracy. `cl_machine_frame` indicates experimental emulator presentation progress, not certified fully playable game frames. Consult the [independent completeness audit](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) before relying on the implementation for compatibility claims.
+
+## Build modes
+
+`build_emulator.sh` requires GTK3/SDL2 and excludes all tests/tools; `build_all.sh` runs the regression suite and builds diagnostics (GUI is optional if dependencies are missing). `CMakeLists.txt` remains authoritative; Code::Blocks project/workspace files are provided for development convenience. See [BUILDING.md](BUILDING.md) and [CORE_API.md](CORE_API.md).

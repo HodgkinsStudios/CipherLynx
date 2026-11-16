@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+  <FileVersion major="1" minor="6" />
+  <Project>
+    <Option title="CipherLynx_Frontend" />
+    <Option compiler="gcc" />
+    <Build>
+      <Target title="Debug">
+        <Option output="build/CipherLynx" prefix_auto="0" extension_auto="0" />
+        <Option object_output="obj/Frontend/Debug" />
+        <Option type="0" />
+        <Option compiler="gcc" />
+      </Target>
+      <Target title="Release">
+        <Option output="build/CipherLynx" prefix_auto="0" extension_auto="0" />
+        <Option object_output="obj/Frontend/Release" />
+        <Option type="0" />
+        <Option compiler="gcc" />
+      </Target>
+    </Build>
+    <Compiler>
+      <Add option="-std=c++17" />
+      <Add option="-Wall" />
+      <Add option="`pkg-config --cflags gtk+-3.0 sdl2`" />
+      <Add directory="include" />
+      <Add directory="src/frontend" />
+    </Compiler>
+    <Linker>
+      <Add directory="build" />
+      <Add library="CipherLynxCore" />
+      <Add option="-Wl,-rpath,\$ORIGIN" />
+      <Add option="`pkg-config --libs gtk+-3.0 sdl2`" />
+    </Linker>
+    <Unit filename="include/cipherlynx/core_api.h" />
+    <Unit filename="src/frontend/CoreClient.hpp" />
+    <Unit filename="src/frontend/CoreClient.cpp" />
+    <Unit filename="src/frontend/InputConfig.hpp" />
+    <Unit filename="src/frontend/InputConfig.cpp" />
+    <Unit filename="src/frontend/main.cpp" />
+    <Extensions><code_completion /></Extensions>
+  </Project>
+</CodeBlocks_project_file>

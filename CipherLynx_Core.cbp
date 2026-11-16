@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+  <FileVersion major="1" minor="6" />
+  <Project>
+    <Option title="CipherLynx_Core" />
+    <Option compiler="gcc" />
+    <Build>
+      <Target title="Debug">
+        <Option output="build/libCipherLynxCore.so" prefix_auto="0" extension_auto="0" />
+        <Option object_output="obj/Core/Debug" />
+        <Option type="3" />
+        <Option compiler="gcc" />
+        <Compiler><Add option="-std=c++17" /><Add option="-Wall" /><Add option="-Wextra" /><Add option="-g" /><Add option="-fPIC" /><Add option="-fvisibility=hidden" /><Add option="-DCIPHERLYNX_EXPORTS" /><Add directory="include" /></Compiler>
+        <Linker><Add library="z" /><Add option="-Wl,-soname,libCipherLynxCore.so.1" /><Add option="-Wl,--version-script,packaging/libCipherLynxCore.map" /></Linker>
+      </Target>
+      <Target title="Release">
+        <Option output="build/libCipherLynxCore.so" prefix_auto="0" extension_auto="0" />
+        <Option object_output="obj/Core/Release" />
+        <Option type="3" />
+        <Option compiler="gcc" />
+        <Compiler><Add option="-std=c++17" /><Add option="-O2" /><Add option="-Wall" /><Add option="-Wextra" /><Add option="-fPIC" /><Add option="-fvisibility=hidden" /><Add option="-DCIPHERLYNX_EXPORTS" /><Add directory="include" /></Compiler>
+        <Linker><Add library="z" /><Add option="-Wl,-soname,libCipherLynxCore.so.1" /><Add option="-Wl,--version-script,packaging/libCipherLynxCore.map" /></Linker>
+      </Target>
+    </Build>
+    <Unit filename="include/cipherlynx/core_api.h" />
+    <Unit filename="src/core/CipherLynxCore.hpp" />
+    <Unit filename="src/core/CipherLynxCore.cpp" />
+    <Unit filename="src/core/CartridgeArchive.cpp" />
+    <Unit filename="src/core/CartridgeArchive.hpp" />
+    <Unit filename="src/core/Cpu65SC02.cpp" />
+    <Unit filename="src/core/Hardware.cpp" />
+		<Unit filename="src/core/MikeyAudio.cpp" />
+		<Unit filename="src/core/SuzyMath.cpp" />
+		<Unit filename="src/core/SpriteEngine.cpp" />
+    <Unit filename="src/core/CoreAPI.cpp" />
+    <Extensions><code_completion /></Extensions>
+  </Project>
+</CodeBlocks_project_file>

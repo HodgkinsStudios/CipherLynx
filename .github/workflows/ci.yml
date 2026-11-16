@@ -1,0 +1,30 @@
+name: Ubuntu build and tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  ubuntu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config zlib1g-dev libgtk-3-dev libsdl2-dev
+      - name: Build emulator (without test utilities)
+        run: ./build_emulator.sh
+      - name: Verify executable and core exist
+        run: |
+          test -x build/emulator/CipherLynx
+          test -f build/emulator/libCipherLynxCore.so.1
+          test ! -f build/emulator/cipherlynx_core_tests
+      - name: Full developer build and CTest
+        run: ./build_all.sh
+      - name: Check ABI export count
+        run: |
+          test "$(nm -D --defined-only build/developer/libCipherLynxCore.so.1 | awk '{print $3}' | grep -c '^cl_')" -eq 34
