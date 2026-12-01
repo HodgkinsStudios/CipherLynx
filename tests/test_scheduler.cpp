@@ -68,7 +68,7 @@ int main(){
         assert(bus.peekRam(0x4000)==0);
         bus.write(0xFC90,1);m.debugAdvanceCycles(16);
         assert(bus.peekRam(0x4000)==0); // still no CPUSLEEP
-        bus.write(0xFD91,0); // CPUSLEEP is triggered by write even if zero
+        bus.write(0xFD90,0);bus.write(0xFD91,0); // CPUSLEEP is triggered by write even if zero
         m.debugAdvanceCycles(1); // bus grant is dispatched on the next time quantum
         // CPUSLEEP bus grant must block CPU instructions while active.
         assert(m.debugDmaStatus().active && m.debugDmaStatus().cpuSleeping);
@@ -84,7 +84,7 @@ int main(){
         assert(m.cpu().pc==beforePc);
         assert(m.debugStep()>0 && m.cpu().pc==beforePc+1);
         // Reset also cancels a DMA request.
-        bus.write(0xFC91,1);bus.write(0xFD91,0);m.reset();
+        bus.write(0xFC91,1);bus.write(0xFD90,0);bus.write(0xFD91,0);m.reset();
         assert(m.debugDmaStatus().completed==0 && !m.debugDmaStatus().active);
         fs::remove_all(dir);
         std::cout<<"CP05 PASS: timer-driven line snapshots, DMA under overlays, Suzy sleep and bus-grant\n";

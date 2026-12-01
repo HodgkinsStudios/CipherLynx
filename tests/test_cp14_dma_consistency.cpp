@@ -26,7 +26,7 @@ static void prepare(Machine& m){
     sprite(b,0x3100,0x0000,0x3310,7,6);
 }
 static void start(Machine& m){
-    auto& b=m.debugBus();b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    auto& b=m.debugBus();b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
 }
 int main(){
     const auto dir=fs::temp_directory_path()/("cipherlynx_cp14_consistency_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

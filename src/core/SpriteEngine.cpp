@@ -16,6 +16,35 @@ uint16_t ramWord(const MemoryBus& b,uint16_t a){
 uint16_t regWord(const Suzy& s,unsigned a){
     return static_cast<uint16_t>(unsigned(s.registers[a]) | (unsigned(s.registers[a+1])<<8));
 }
+// SCB DMA loads the shared physical register array, without CPU write strobes.
+void latchWord(Suzy& s,unsigned a,uint16_t v){
+    s.registers[a]=uint8_t(v);s.registers[a+1]=uint8_t(v>>8);
+}
+void latchScbPrefix(Suzy& s,uint16_t scb,uint8_t c0,uint8_t c1,uint8_t coll,uint16_t next){
+    latchWord(s,0x2c,scb);latchWord(s,0x10,next);
+    s.registers[0x80]=c0;s.registers[0x81]=c1;s.registers[0x82]=coll;
+}
+void latchScbBody(Suzy& s,uint16_t data,uint16_t x,uint16_t y,unsigned reload,
+                  uint16_t hsize,uint16_t vsize,uint16_t stretch,uint16_t tilt){
+    latchWord(s,0x12,data);latchWord(s,0x14,x);latchWord(s,0x16,y);
+    if(reload){latchWord(s,0x18,hsize);latchWord(s,0x1a,vsize);}
+    if(reload>=2)latchWord(s,0x1c,stretch);
+    if(reload>=3)latchWord(s,0x1e,tilt);
+}
+unsigned firstQuadrant(uint8_t ctl1){
+    const unsigned q=ctl1&3;return q==0?0:q==2?1:q==3?2:3;
+}
+bool drawsLeft(unsigned quadrant,uint8_t ctl0){
+    return (quadrant==2||quadrant==3)!=((ctl0&0x20)!=0);
+}
+bool drawsUp(unsigned quadrant,uint8_t ctl0){
+    return (quadrant==1||quadrant==2)!=((ctl0&0x10)!=0);
+}
+// The sizing ALU consumes the high byte and keeps the fractional low byte.
+unsigned scaleCount(uint32_t& accumulator,uint16_t size){
+    const uint16_t sum=static_cast<uint16_t>(accumulator+size);
+    accumulator=sum&255;return sum>>8;
+}
 int signedWindowDelta(uint16_t pos,uint16_t offset){
     int result=(pos-offset)&511;
     return result>=256?result-512:result;
@@ -49,7 +78,7 @@ Machine::SpriteDmaState Machine::initialSpriteState() const {
 }
 Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
     SpriteReport report{};
-    if(!biosLoaded() || !state.valid) {report.supported=false;return report;}
+    if(!canExecute() || !state.valid) {report.supported=false;return report;}
     const auto videoBase=regWord(suzy_,0x08);
     const auto collisionBase=regWord(suzy_,0x0A);
     const auto collisionOffset=regWord(suzy_,0x24); // signed offset, modulo 65536
@@ -76,6 +105,7 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
         const uint8_t spriteType=ctl0&7;
         const unsigned bpp=((ctl0>>6)&3)+1;
         const auto next=ramWord(bus_,static_cast<uint16_t>(scb+3));
+        latchScbPrefix(suzy_,scb,ctl0,ctl1,sprcoll,next);
         if(ctl1&4){ // SKIP only loads first five bytes; size/palette unchanged.
             ++report.sprites;
             state.scb=next;
@@ -92,9 +122,12 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
         }
         if(reload>=2){stretch=ramWord(bus_,static_cast<uint16_t>(scb+scbOffset));scbOffset+=2;}
         if(reload>=3){tilt=ramWord(bus_,static_cast<uint16_t>(scb+scbOffset));scbOffset+=2;}
+        latchScbBody(suzy_,data,x,y,reload,hsize,vsize,stretch,tilt);
         if(!(ctl1&8)){
             // Real Suzy's colour mapping is a 16-nibble palette in the SCB.
-            for(unsigned i=0;i<8;++i){
+            // E21: a palette beginning at xxFA leaves pen C-F latched.
+            const unsigned paletteBytes=((scb+scbOffset)&0xff)==0xfa?6:8;
+            for(unsigned i=0;i<paletteBytes;++i){
                 const uint8_t packed=bus_.peekRam(static_cast<uint16_t>(scb+scbOffset+i));
                 suzy_.penMap[2*i]=static_cast<uint8_t>(packed>>4);
                 suzy_.penMap[2*i+1]=packed&15;
@@ -107,14 +140,13 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
         if(ctl1&0x40){
             report.supported=false;return report;
         }
-        if(hsize==0||vsize==0){report.supported=false;return report;}
         uint16_t line=data;
-        const uint8_t first=static_cast<uint8_t>(ctl1&3);
-        unsigned quadrant=first==0?0:first==2?1:first==3?2:3;
+        const unsigned first=firstQuadrant(ctl1);
+        unsigned quadrant=first;
         unsigned sourceY=0;
-        // Silicon initializes size fractions separately for the right/down
-        // quadrant directions; the opposite directions are forced to zero.
-        uint32_t verticalAcc=(quadrant==0||quadrant==3)?regWord(suzy_,0x2A):0;
+        // Vertical offset follows drawing direction. The horizontal offset is
+        // loaded for both directions (hardware-measured flipped CRC case).
+        uint32_t verticalAcc=drawsUp(quadrant,ctl0)?0:regWord(suzy_,0x2A);
         uint16_t activeHsize=hsize, activeVsize=vsize,tiltAccum=0;
         int32_t tiltPosition=0; // HPOSSTRT accumulates successive tilt steps
         uint8_t highestCollision=0;
@@ -131,7 +163,7 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
             if(count==0){terminated=true;break;}
             if(count==1){
                 quadrant=(quadrant+1)&3;sourceY=0;
-                verticalAcc=(quadrant==0||quadrant==3)?regWord(suzy_,0x2A):0;
+                verticalAcc=drawsUp(quadrant,ctl0)?0:regWord(suzy_,0x2A);
                 tiltAccum=0;tiltPosition=0;
                 activeHsize=hsize;activeVsize=vsize;
                 line=static_cast<uint16_t>(line+1);
@@ -143,9 +175,9 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
             auto append=[&](unsigned n,unsigned pen){
                 for(unsigned z=0;z<n && pens.size()<512;++z)pens.push_back(static_cast<uint8_t>(pen));
             };
-            if(ctl1&0x80){ // whole line literal, including padding bits
+            if(ctl1&0x80){ // whole line literal; final complete pen is hardware padding
                 unsigned pen=0;
-                while(bits.pos+bpp<=bits.length*8 && pens.size()<512){
+                while(bits.pos+bpp<bits.length*8 && pens.size()<512){
                     bits.get(bpp,pen);append(1,pen);
                 }
             } else {
@@ -167,73 +199,80 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
                     }
                 }
             }
-            int relativeY=signedWindowDelta(y,voff);
-            bool upward=(quadrant==1||quadrant==2) != ((ctl0&0x10)!=0);
-            bool leftward=(quadrant==2||quadrant==3) != ((ctl0&0x20)!=0);
+            const bool upward=drawsUp(quadrant,ctl0);
+            const bool leftward=drawsLeft(quadrant,ctl0);
+            // The first quadrant owns the reference row/column. Other
+            // directions begin one pixel away so quadrants do not overlap.
+            const int quadY=upward!=drawsUp(first,ctl0)?(upward?-1:1):0;
+            const int quadX=leftward!=drawsLeft(first,ctl0)?(leftward?-1:1):0;
+            const int relativeY=signedWindowDelta(y,voff)+quadY;
             // Fixed-point output count with one source row per vertical unit;
             // source lines are expanded into destination rows when vsize>0x100.
-            const uint32_t before=verticalAcc;
-            verticalAcc+=activeVsize;
-            const unsigned repetitions=(verticalAcc>>8)-(before>>8);
+            const unsigned repetitions=scaleCount(verticalAcc,activeVsize);
             for(unsigned ry=0;ry<repetitions && ry<512;++ry){
                 int dy=relativeY+(upward?-1:1)*static_cast<int>(sourceY++);
-                if(dy<0||dy>=kScreenHeight)continue;
-                uint32_t hAccum=(leftward?0u:regWord(suzy_,0x28));
-                int dxStart=signedWindowDelta(static_cast<uint16_t>(x+tiltPosition),hoff);
-                unsigned targetX=0;
-                for(auto penIndex:pens){
-                    hAccum+=activeHsize;
-                    unsigned repeat=hAccum>>8;
-                    hAccum&=255;
-                    const uint8_t pen=suzy_.penMap[penIndex];
-                    for(unsigned n=0;n<repeat && n<512;++n,++targetX){
-                        const int dx=dxStart+(leftward?-1:1)*static_cast<int>(targetX);
-                        if(dx<0||dx>=kScreenWidth)continue;
-                        // Pen 0 is transparent except for background sprites.
-                        // Pen F is invisible in boundary modes, but still
-                        // collides. Pen E is shadow/non-colliding for types
-                        // 0,2,6,7. Background 0/1 paint transparent pen 0.
-                        const bool visible=(pen!=0 || spriteType==0 || spriteType==1) &&
-                            !((spriteType==2 || spriteType==3) && pen==15);
-                        const bool collidable=pen!=0 &&
-                            !((spriteType==0 || spriteType==2 || spriteType==6 || spriteType==7) && pen==14);
-                        if(visible || collidable)anyOnScreen=true;
-                        if(visible){
-                            const auto address=static_cast<uint16_t>(videoBase+dy*80+(dx/2));
-                            // Schedule only the target pixel nibble. The
-                            // neighbor can change after this SCB was decoded;
-                            // XOR must also read the value at commit time.
-                            const uint8_t mask=(dx&1)?0x0F:0xF0;
-                            const uint8_t value=(dx&1)?pen:static_cast<uint8_t>(pen<<4);
-                            bus_.pokeRamMasked(address,mask,value,spriteType==6);
-                            ++report.pixels;
-                        }
-                        if(canWriteCollision && collidable){
-                            const auto address=static_cast<uint16_t>(collisionBase+dy*80+(dx/2));
-                            const uint8_t old=bus_.peekRam(address);
-                            const uint8_t previous=(dx&1)?(old&15):(old>>4);
-                            if(canDetectCollision)highestCollision=std::max(highestCollision,previous);
-                            const uint8_t mask=(dx&1)?0x0F:0xF0;
-                            const uint8_t value=(dx&1)?collNumber:static_cast<uint8_t>(collNumber<<4);
-                            bus_.pokeRamMasked(address,mask,value);
+                if(dy>=0 && dy<kScreenHeight){
+                    uint32_t hAccum=regWord(suzy_,0x28);
+                    int dxStart=signedWindowDelta(static_cast<uint16_t>(x+tiltPosition),hoff)+quadX;
+                    unsigned targetX=0;
+                    for(auto penIndex:pens){
+                        const unsigned repeat=scaleCount(hAccum,activeHsize);
+                        const uint8_t pen=suzy_.penMap[penIndex];
+                        for(unsigned n=0;n<repeat && n<512;++n,++targetX){
+                            const int dx=dxStart+(leftward?-1:1)*static_cast<int>(targetX);
+                            if(dx<0||dx>=kScreenWidth)continue;
+                            // Pen 0 is transparent except for background sprites.
+                            // Pen F is invisible in boundary modes, but still
+                            // collides. Pen E is shadow/non-colliding for types
+                            // 0,2,6,7. Background 0/1 paint pen 0 opaquely.
+                            const bool visible=(pen!=0 || spriteType==0 || spriteType==1) &&
+                                !((spriteType==2 || spriteType==3) && pen==15);
+                            const bool collidable=(pen!=0 || spriteType==0) &&
+                                !((spriteType==0 || spriteType==2 || spriteType==6 || spriteType==7) && pen==14);
+                            anyOnScreen=true; // Geometric coverage, including transparent pixels.
+                            if(visible){
+                                const auto address=static_cast<uint16_t>(videoBase+dy*80+(dx/2));
+                                // Schedule only the target pixel nibble. The
+                                // neighbor can change after this SCB was decoded;
+                                // XOR must also read the value at commit time.
+                                const uint8_t mask=(dx&1)?0x0F:0xF0;
+                                const uint8_t value=(dx&1)?pen:static_cast<uint8_t>(pen<<4);
+                                bus_.pokeRamMasked(address,mask,value,spriteType==6);
+                                ++report.pixels;
+                            }
+                            if(canWriteCollision && collidable){
+                                const auto address=static_cast<uint16_t>(collisionBase+dy*80+(dx/2));
+                                const uint8_t old=bus_.peekRam(address);
+                                const uint8_t previous=(dx&1)?(old&15):(old>>4);
+                                if(canDetectCollision)highestCollision=std::max(highestCollision,previous);
+                                const uint8_t mask=(dx&1)?0x0F:0xF0;
+                                const uint8_t value=(dx&1)?collNumber:static_cast<uint8_t>(collNumber<<4);
+                                bus_.pokeRamMasked(address,mask,value);
+                            }
                         }
                     }
                 }
-                // Stretch/tilt run per destination line, including clipped lines.
-                tiltAccum=static_cast<uint16_t>(tiltAccum+tilt);
-                tiltPosition+=static_cast<int8_t>(tiltAccum>>8);
-                activeHsize=static_cast<uint16_t>(activeHsize+stretch);
-                if(suzy_.registers[0x92]&0x10)
-                    activeVsize=static_cast<uint16_t>(activeVsize+stretch);
+                // Consume the signed integer tilt; retain only its fraction.
+                // Both transforms also advance for clipped destination rows.
+                if(reload>=3){
+                    tiltAccum=static_cast<uint16_t>(tiltAccum+tilt);
+                    tiltPosition+=static_cast<int8_t>(tiltAccum>>8);
+                    tiltAccum&=255;
+                }
+                if(reload>=2){
+                    activeHsize=static_cast<uint16_t>(activeHsize+stretch);
+                    if(suzy_.registers[0x92]&0x10)
+                        activeVsize=static_cast<uint16_t>(activeVsize+stretch);
+                }
             }
             ++report.lines;
             line=static_cast<uint16_t>(line+count);
         }
         if(!terminated){report.supported=false;return report;}
-        if(canDetectCollision || everon){
-            const uint8_t result=static_cast<uint8_t>(highestCollision | ((everon && !anyOnScreen)?0x80:0));
-            bus_.pokeRam(static_cast<uint16_t>(currentScb+collisionOffset),result);
-        }
+        const auto depository=static_cast<uint16_t>(currentScb+collisionOffset);
+        const uint8_t offscreen=(everon&&!anyOnScreen)?0x80:0;
+        if(canDetectCollision)bus_.pokeRam(depository,static_cast<uint8_t>(highestCollision|offscreen));
+        else if(everon)bus_.pokeRamMasked(depository,0x80,offscreen);
     }
     return report;
 }
@@ -243,7 +282,7 @@ Machine::SpriteReport Machine::renderSpriteSlice(SpriteDmaState& state){
 // old full-SCB planner, source data for later rows is NOT read ahead.
 Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
     SpriteReport report{};
-    if(!biosLoaded() || !state.valid){report.supported=false;return report;}
+    if(!canExecute() || !state.valid){report.supported=false;return report;}
     auto& w=state.row;
     if(!w.active){
         const uint16_t scb=state.scb;
@@ -262,6 +301,7 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
         w.spriteType=w.ctl0&7;
         w.bpp=((w.ctl0>>6)&3)+1;
         w.nextScb=ramWord(bus_,static_cast<uint16_t>(scb+3));
+        latchScbPrefix(suzy_,scb,w.ctl0,w.ctl1,w.sprcoll,w.nextScb);
         ++report.sprites;
         if(w.ctl1&4){ // SKIP fetches only the five-byte SCB prefix.
             state.scb=w.nextScb;
@@ -278,19 +318,21 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
         }
         if(reload>=2){state.stretch=ramWord(bus_,static_cast<uint16_t>(scb+scbOffset));scbOffset+=2;}
         if(reload>=3){state.tilt=ramWord(bus_,static_cast<uint16_t>(scb+scbOffset));scbOffset+=2;}
+        latchScbBody(suzy_,w.line,w.x,w.y,reload,state.hsize,state.vsize,state.stretch,state.tilt);
         if(!(w.ctl1&8)){
-            for(unsigned i=0;i<8;++i){
+            // E21: a palette beginning at xxFA leaves pen C-F latched.
+            const unsigned paletteBytes=((scb+scbOffset)&0xff)==0xfa?6:8;
+            for(unsigned i=0;i<paletteBytes;++i){
                 const uint8_t packed=bus_.peekRam(static_cast<uint16_t>(scb+scbOffset+i));
                 suzy_.penMap[2*i]=static_cast<uint8_t>(packed>>4);
                 suzy_.penMap[2*i+1]=packed&15;
             }
         }
-        if((w.ctl1&0x40) || !state.hsize || !state.vsize){
+        if(w.ctl1&0x40){
             report.supported=false;state.valid=false;return report;
         }
-        const uint8_t first=w.ctl1&3;
-        w.quadrant=first==0?0:first==2?1:first==3?2:3;
-        w.verticalAcc=(w.quadrant==0||w.quadrant==3)?regWord(suzy_,0x2A):0;
+        w.quadrant=firstQuadrant(w.ctl1);
+        w.verticalAcc=drawsUp(w.quadrant,w.ctl0)?0:regWord(suzy_,0x2A);
         w.activeHsize=state.hsize;
         w.activeVsize=state.vsize;
         const bool collisionDisabled=(suzy_.registers[0x92]&0x20)!=0;
@@ -309,11 +351,10 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
     }
     const uint8_t count=bus_.peekRam(w.line);
     if(!count){
-        if(w.canDetectCollision || w.everon){
-            const uint8_t result=static_cast<uint8_t>(w.highestCollision|
-                ((w.everon&&!w.anyOnScreen)?0x80:0));
-            bus_.pokeRam(static_cast<uint16_t>(w.currentScb+w.collisionOffset),result);
-        }
+        const auto depository=static_cast<uint16_t>(w.currentScb+w.collisionOffset);
+        const uint8_t offscreen=(w.everon&&!w.anyOnScreen)?0x80:0;
+        if(w.canDetectCollision)bus_.pokeRam(depository,static_cast<uint8_t>(w.highestCollision|offscreen));
+        else if(w.everon)bus_.pokeRamMasked(depository,0x80,offscreen);
         state.scb=w.nextScb;
         w.active=false;
         return report;
@@ -321,7 +362,7 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
     if(count==1){
         w.quadrant=(w.quadrant+1)&3;
         w.sourceY=0;
-        w.verticalAcc=(w.quadrant==0||w.quadrant==3)?regWord(suzy_,0x2A):0;
+        w.verticalAcc=drawsUp(w.quadrant,w.ctl0)?0:regWord(suzy_,0x2A);
         w.tiltAccum=0;w.tiltPosition=0;
         w.activeHsize=state.hsize;w.activeVsize=state.vsize;
         ++w.line;
@@ -335,7 +376,7 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
     };
     if(w.ctl1&0x80){
         unsigned pen=0;
-        while(bits.pos+w.bpp<=bits.length*8 && pens.size()<512){
+        while(bits.pos+w.bpp<bits.length*8 && pens.size()<512){
             bits.get(w.bpp,pen);append(1,pen);
         }
     }else{
@@ -356,61 +397,67 @@ Machine::SpriteReport Machine::renderSpriteRowSlice(SpriteDmaState& state){
             }
         }
     }
-    const int relativeY=signedWindowDelta(w.y,w.voff);
-    const bool upward=(w.quadrant==1||w.quadrant==2)!=((w.ctl0&0x10)!=0);
-    const bool leftward=(w.quadrant==2||w.quadrant==3)!=((w.ctl0&0x20)!=0);
-    const uint32_t before=w.verticalAcc;
-    w.verticalAcc+=w.activeVsize;
-    const unsigned repetitions=(w.verticalAcc>>8)-(before>>8);
+    const unsigned first=firstQuadrant(w.ctl1);
+    const bool upward=drawsUp(w.quadrant,w.ctl0);
+    const bool leftward=drawsLeft(w.quadrant,w.ctl0);
+    const int quadY=upward!=drawsUp(first,w.ctl0)?(upward?-1:1):0;
+    const int quadX=leftward!=drawsLeft(first,w.ctl0)?(leftward?-1:1):0;
+    const int relativeY=signedWindowDelta(w.y,w.voff)+quadY;
+    const unsigned repetitions=scaleCount(w.verticalAcc,w.activeVsize);
     for(unsigned ry=0;ry<repetitions && ry<512;++ry){
         const int dy=relativeY+(upward?-1:1)*static_cast<int>(w.sourceY++);
-        if(dy<0||dy>=kScreenHeight)continue;
-        uint32_t hAccum=leftward?0u:regWord(suzy_,0x28);
-        const int dxStart=signedWindowDelta(static_cast<uint16_t>(w.x+w.tiltPosition),w.hoff);
-        unsigned targetX=0;
-        for(auto penIndex:pens){
-            hAccum+=w.activeHsize;
-            const unsigned repeat=hAccum>>8;
-            hAccum&=255;
-            const uint8_t pen=suzy_.penMap[penIndex];
-            for(unsigned n=0;n<repeat && n<512;++n,++targetX){
-                const int dx=dxStart+(leftward?-1:1)*static_cast<int>(targetX);
-                if(dx<0||dx>=kScreenWidth)continue;
-                const bool visible=(pen!=0||w.spriteType==0||w.spriteType==1) &&
-                    !((w.spriteType==2||w.spriteType==3)&&pen==15);
-                const bool collidable=pen!=0 &&
-                    !((w.spriteType==0||w.spriteType==2||w.spriteType==6||w.spriteType==7)&&pen==14);
-                if(visible||collidable)w.anyOnScreen=true;
-                if(visible){
-                    const auto address=static_cast<uint16_t>(w.videoBase+dy*80+(dx/2));
-                    const uint8_t mask=(dx&1)?0x0F:0xF0;
-                    const uint8_t value=(dx&1)?pen:static_cast<uint8_t>(pen<<4);
-                    bus_.pokeRamMasked(address,mask,value,w.spriteType==6);
-                    ++report.pixels;
-                }
-                if(w.canWriteCollision && collidable){
-                    const auto address=static_cast<uint16_t>(w.collisionBase+dy*80+(dx/2));
-                    // Collision-buffer lookup occurs when this scheduled
-                    // RAM transaction runs, not when the compressed row is
-                    // decoded. The depository accumulates those live reads.
-                    const uint8_t mask=(dx&1)?0x0F:0xF0;
-                    const uint8_t value=(dx&1)?(w.sprcoll&15):static_cast<uint8_t>((w.sprcoll&15)<<4);
-                    bus_.pokeRamMasked(address,mask,value,false,w.canDetectCollision);
+        if(dy>=0 && dy<kScreenHeight){
+            uint32_t hAccum=regWord(suzy_,0x28);
+            const int dxStart=signedWindowDelta(static_cast<uint16_t>(w.x+w.tiltPosition),w.hoff)+quadX;
+            unsigned targetX=0;
+            for(auto penIndex:pens){
+                const unsigned repeat=scaleCount(hAccum,w.activeHsize);
+                const uint8_t pen=suzy_.penMap[penIndex];
+                for(unsigned n=0;n<repeat && n<512;++n,++targetX){
+                    const int dx=dxStart+(leftward?-1:1)*static_cast<int>(targetX);
+                    if(dx<0||dx>=kScreenWidth)continue;
+                    const bool visible=(pen!=0||w.spriteType==0||w.spriteType==1) &&
+                        !((w.spriteType==2||w.spriteType==3)&&pen==15);
+                    const bool collidable=(pen!=0 || w.spriteType==0) &&
+                        !((w.spriteType==0||w.spriteType==2||w.spriteType==6||w.spriteType==7)&&pen==14);
+                    w.anyOnScreen=true; // Geometric coverage, including transparent pixels.
+                    if(visible){
+                        const auto address=static_cast<uint16_t>(w.videoBase+dy*80+(dx/2));
+                        const uint8_t mask=(dx&1)?0x0F:0xF0;
+                        const uint8_t value=(dx&1)?pen:static_cast<uint8_t>(pen<<4);
+                        bus_.pokeRamMasked(address,mask,value,w.spriteType==6);
+                        ++report.pixels;
+                    }
+                    if(w.canWriteCollision && collidable){
+                        const auto address=static_cast<uint16_t>(w.collisionBase+dy*80+(dx/2));
+                        // Collision-buffer lookup occurs when this scheduled
+                        // RAM transaction runs, not when the compressed row is
+                        // decoded. The depository accumulates those live reads.
+                        const uint8_t mask=(dx&1)?0x0F:0xF0;
+                        const uint8_t value=(dx&1)?(w.sprcoll&15):static_cast<uint8_t>((w.sprcoll&15)<<4);
+                        bus_.pokeRamMasked(address,mask,value,false,w.canDetectCollision);
+                    }
                 }
             }
         }
-        w.tiltAccum=static_cast<uint16_t>(w.tiltAccum+state.tilt);
-        w.tiltPosition+=static_cast<int8_t>(w.tiltAccum>>8);
-        w.activeHsize=static_cast<uint16_t>(w.activeHsize+state.stretch);
-        if(suzy_.registers[0x92]&0x10)
-            w.activeVsize=static_cast<uint16_t>(w.activeVsize+state.stretch);
+        const unsigned reload=(w.ctl1>>4)&3;
+        if(reload>=3){
+            w.tiltAccum=static_cast<uint16_t>(w.tiltAccum+state.tilt);
+            w.tiltPosition+=static_cast<int8_t>(w.tiltAccum>>8);
+            w.tiltAccum&=255;
+        }
+        if(reload>=2){
+            w.activeHsize=static_cast<uint16_t>(w.activeHsize+state.stretch);
+            if(suzy_.registers[0x92]&0x10)
+                w.activeVsize=static_cast<uint16_t>(w.activeVsize+state.stretch);
+        }
     }
     ++report.lines;
     w.line=static_cast<uint16_t>(w.line+count);
     return report;
 }
 Machine::SpriteReport Machine::debugRenderSprites(){
-    if(!biosLoaded())return SpriteReport{0,0,0,false};
+    if(!canExecute())return SpriteReport{0,0,0,false};
     // Direct diagnostic helper retains complete-list semantics; scheduled
     // Suzy DMA instead calls renderSpriteRowSlice() at source-row boundaries.
     SpriteDmaState state=initialSpriteState();

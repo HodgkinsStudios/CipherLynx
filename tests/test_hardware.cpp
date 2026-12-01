@@ -114,6 +114,7 @@ int main(){
         bus.write(0xFD81,0x02);
         // vector into BIOS may be 0xEAEA; we validate stack and I flag, not PC.
         auto oldSp=m.cpu().sp;
+        m.debugStep();assert(m.cpu().sp==oldSp); // CLI defers through following NOP
         m.debugStep();assert(m.cpu().sp==static_cast<uint8_t>(oldSp-3));
         assert((m.cpu().p&4)!=0);
         fs::remove_all(base);

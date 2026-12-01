@@ -17,7 +17,7 @@ int main(){
         image[0x1FC]=0x00;image[0x1FD]=0x02; // RESET $0200
         image[0x1FE]=0x00;image[0x1FF]=0x03; // IRQ $0300
         writeBytes(dir/"bios.img",image);
-        Machine m; assert(m.loadBios(dir/"bios.img").ok);
+        Machine m;m.debugEnableWaitStop(true);m.setLynxII(false); assert(m.loadBios(dir/"bios.img").ok);
         auto& b=m.debugBus();
         assert(m.cpu().pc==0x0200);
         assert(b.read(0xFE00)==0xEA);

@@ -51,6 +51,7 @@ static Bytes archive(const std::vector<File>& files){
 }
 static Bytes cartridge(){
     Bytes b(64+8192,0x42);
+    std::fill_n(b.begin(),64,0);
     b[0]='L';b[1]='Y';b[2]='N';b[3]='X';b[4]=0; b[5]=4; b[8]=1;
     b[10]='Z';b[11]='I';b[12]='P';b[13]='T';b[14]='E';b[15]='S';b[16]='T';
     b[17]=0; b[64]=0x5a;return b;
@@ -121,6 +122,29 @@ int main(){
         assert(cl_machine_load_cartridge(handle,zip.string().c_str(),err,sizeof(err))==CL_OK);
         assert(cl_machine_has_cartridge(handle));
         assert(std::string(err).find("game.lnx")!=std::string::npos);
+        cl_machine_destroy(handle);
+        // CP52: public C clients can run an archived RAM executable without
+        // firmware; archive extensions do not determine the boot protocol.
+        const Bytes app={0x80,8,0x20,0,0,7,'B','S','9','3',0xa9,0x53,0x85,0x40,0x4c,0x04,0x20};
+        handle=cl_machine_create();assert(handle && !cl_machine_has_bios(handle));
+        assert(cl_machine_frame(handle)==CL_FRAME_NO_BIOS);
+        for(auto method:{0u,8u}){
+            write(zip,archive({{"nested/DEMO.BLL",app,static_cast<uint16_t>(method),method==8}}));
+            assert(cl_machine_load_cartridge(handle,zip.string().c_str(),err,sizeof(err))==CL_OK);
+            assert(cl_machine_has_cartridge(handle) && !cl_machine_has_bios(handle));
+            assert(cl_machine_frame(handle)==CL_FRAME_READY && cl_machine_debug_peek_ram(handle,0x40)==0x53);
+            cl_machine_reset(handle);
+            assert(cl_machine_debug_peek_ram(handle,0x40)==0);
+            assert(cl_machine_frame(handle)==CL_FRAME_READY);
+        }
+        write(zip,archive({{"game.lnx",romBytes,8,true}}));
+        assert(cl_machine_load_cartridge(handle,zip.string().c_str(),err,sizeof(err))==CL_ERROR);
+        assert(cl_machine_has_cartridge(handle) && !cl_machine_has_bios(handle));
+        assert(cl_machine_frame(handle)==CL_FRAME_READY);
+        auto badApp=app;badApp[5]=0;
+        write(zip,archive({{"bad.bll",badApp,8,true}}));
+        assert(cl_machine_load_cartridge(handle,zip.string().c_str(),err,sizeof(err))==CL_ERROR);
+        assert(cl_machine_frame(handle)==CL_FRAME_READY);
         cl_machine_destroy(handle);
         fs::remove_all(root);
         std::puts("CP16 PASS: ZIP store/deflate/data-descriptors, raw+LNX, guards/CRC, C ABI, transactional failures");

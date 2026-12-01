@@ -36,8 +36,8 @@ int main(){
     auto result=m.debugRenderSprites();assert(result.supported&&result.sprites==1);
     assert(nibble(b,0x4000,10,10)==1);
     assert(nibble(b,0x4000,11,11)==1);
-    assert(nibble(b,0x4000,13,12)==1); // cumulative tilt: +0,+1,+3
-    assert(nibble(b,0x4000,12,12)==0);
+    assert(nibble(b,0x4000,12,12)==1); // constant +1 tilt: +0,+1,+2
+    assert(nibble(b,0x4000,13,12)==0);
     // Horizontal fraction: 0x7F bias + 3*0x50 reaches one drawn pixel.
     m.reset();setReg16(b,0xFC08,0x4000);setReg16(b,0xFC10,0x3000);
     setReg16(b,0xFC28,0x007F); // HSIZOFF

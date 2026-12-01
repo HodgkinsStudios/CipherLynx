@@ -4,7 +4,7 @@ CipherLynx is an experimental Atari Lynx emulator. Small, clearly scoped fixes b
 
 ## Before submitting changes
 
-1. Read the [architecture](docs/ARCHITECTURE.md) and [accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md).
+1. Read the [architecture](docs/ARCHITECTURE.md) and [hardware implementation and limitations](docs/HARDWARE.md).
 2. Preserve the independent C++17 shared core and the stable public C ABI v1.
 3. Add targeted regression tests for hardware changes. Run `./build_all.sh`, and a Debug+UBSan build where feasible.
 4. Include a clear expected-versus-observed description, evidence source and platform details. State when behavior remains unverified on real hardware.

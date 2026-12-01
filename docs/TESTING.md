@@ -1,35 +1,31 @@
-# Testing CipherLynx v0.1
+# Testing CipherLynx 0.2
 
-The project uses CTest-based **internal regression tests**. Test successes are evidence about the checked functionality, **not** proof that commercial Lynx games are fully playable or that hardware timing matches original devices.
+Internal tests establish behavior for checked cases, not full console accuracy. See [compatibility](COMPATIBILITY.md) for the release sweep and [hardware](HARDWARE.md) for physical verification gaps.
 
-## Current recorded baseline
-
-| Environment | Result | Scope |
-|---|---:|---|
-| v0.1 GitHub preparation (CP18) Release | **30 / 30 passed** | CPU, bus, Suzy, Mikey, DMA, ZIP, ABI and frontend adapter |
-| v0.1 GitHub preparation (CP18) Debug + UBSan | **30 / 30 passed** | Same internal regression matrix with undefined-behavior sanitizer |
-| Native GTK3/SDL2 GUI | **Not yet validated** | Development packages unavailable in previous headless environment |
-| Commercial-game full playthroughs | **Not certified** | No released game is claimed fully playable |
-
-The v0.1 preparation pass independently reran both test suites (30/30 each), confirmed 34 public `cl_*` exports and checked the core-only SDK build. The native GUI remains untested here because GTK3/SDL2 development headers were unavailable. Full logs are retained in the private development checkpoint, not the public source tree.
-
-## Running automated regressions
+## Automated regressions
 
 ```bash
 ./build_all.sh
+ctest --test-dir build/developer --output-on-failure
 ```
 
-For sanitizer and standalone core commands, see [BUILDING.md](BUILDING.md). Individual tests can be selected with `ctest --test-dir build/developer -R <name> --output-on-failure`. The ABI and ZIP loader are covered by `tests/test_abi.c` and `tests/test_zip_cartridge.cpp`.
+Python 3 and developer tools must be enabled for the two Python integration tests. See [build instructions](BUILDING.md) for Debug+UBSan. `tests/test_abi.c` and the Linux export map preserve the public ABI; test sources include CPU, Mikey, Suzy, cartridges, audio, BS93, DMA, frontend adapter and reference sprite workloads.
 
-## Manual frontend verification
+## Reproduce the compatibility sweep
 
-On a real Ubuntu desktop with the required GTK3/SDL2 packages, build with `./build_emulator.sh` and complete [the manual smoke checklist](../tests/MANUAL_SMOKE_CHECKLIST.md). Verify BIOS, ROM and ZIP loading, video, audio, input remapping, controller attach/removal, reset and clean exit. Use only software you are entitled to test. Do not upload firmware or commercial cartridges to issue reports.
+Extract the user-supplied collection into a private flat directory; keep the 512-byte BIOS dumps outside the repository. Run:
 
-## Accuracy tests still needed
+```bash
+python3 tools/bios_compatibility_sweep.py \
+  --probe build/developer/cipherlynx_rom_matrix_probe \
+  --bios original=/private/lynxboot.img \
+  --bios alternate=/private/alternate.bin \
+  --rom-dir /private/roms --output-dir /private/results \
+  --capture-ticks 32000000,80000000,160000000,320000000
+```
 
-- Differential instruction-level 65SC02 and IRQ timing, including invalid/NOP opcodes.
-- Suzy FIFO/per-pixel sprite DMA and bus/arbitration traces.
-- Mikey LCD fetch timing, timers and audio against independent references.
-- Cartridge variants, ComLynx RX/peer tests, long-run boot/playthrough comparisons.
+The runner starts a fresh machine for every ROM/mode, isolates EEPROM state, captures frames at 2/5/10/20 emulated seconds, records checksums and cumulative stereo statistics, and also tests no BIOS. Valid BS93 may execute; ordinary LNX must reject with BIOS-required. A completed time budget alone is not a title-screen pass: review snapshots or compare against previously visually verified frames. Increase the budget for slow startup, use `--include` to select names, and `--input-plan` for sorted `time_ms,button,0-or-1` rows. Example: `12000,A,1` followed by `12200,A,0`. Keep commercial ROMs, BIOS, captures, audio and private saves outside the repository.
 
-The [completeness and accuracy audit](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) is the canonical system-level limitation report.
+## Native frontend validation
+
+Build using `./build_emulator.sh` on Ubuntu with GTK3/SDL2 and complete [manual smoke checklist](../tests/MANUAL_SMOKE_CHECKLIST.md). Check video, audio, input remapping, controller attach/removal, load dialogs, reset, installation and clean exit. Headless adapter tests do not substitute for this.

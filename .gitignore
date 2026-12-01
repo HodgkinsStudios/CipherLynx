@@ -38,3 +38,8 @@
 *.iso
 *BIOS*.rom
 *bios*.img
+
+# Python diagnostics and local captures
+__pycache__/
+*.py[cod]
+*.ppm

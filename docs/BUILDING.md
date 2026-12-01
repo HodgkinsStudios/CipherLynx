@@ -1,6 +1,6 @@
 # CipherLynx — Ubuntu build and development guide
 
-**Project:** HodgkinsStudios CipherLynx | **Release:** v0.1 (experimental developer preview)
+**Project:** HodgkinsStudios CipherLynx | **Release:** v0.2 (experimental developer preview)
 
 This is a native C++17 emulator with a standalone shared core (`libCipherLynxCore.so.1`) and an existing GTK3/SDL2 frontend (`CipherLynx`). Source also supports Code::Blocks. The build scripts do not download firmware or cartridges.
 
@@ -10,14 +10,14 @@ Ubuntu/Debian:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake pkg-config zlib1g-dev libgtk-3-dev libsdl2-dev
+sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libgtk-3-dev libsdl2-dev
 ```
 
 GTK3 and SDL2 are required to produce the **playable desktop application**. zlib is required for the core's ZIP cartridge support. The core and its headless tests can build without GTK3/SDL2.
 
 ## Two explicit build modes
 
-### Emulator only (the normal v0.1 application build)
+### Emulator only (the normal v0.2 application build)
 
 ```bash
 ./build_emulator.sh
@@ -32,7 +32,7 @@ Builds the GUI and `libCipherLynxCore.so` only. Tests, internal static test libr
 ./build_all.sh
 ```
 
-Builds the shared core, all 30 CTest regression programs, the boot-probe/diagnostic tools, and the GTK3/SDL2 frontend **if dependencies exist**, then runs all regression tests. If GTK3/SDL2 is absent, it prints a warning that the GUI was not built, and proceeds with headless coverage. CTest programs are kept outside production builds.
+Builds the shared core, all 68 CTest regression programs, the boot-probe/diagnostic tools, and the GTK3/SDL2 frontend **if dependencies exist**, then runs all regression tests. If GTK3/SDL2 is absent, it prints a warning that the GUI was not built, and proceeds with headless coverage. CTest programs are kept outside production builds.
 
 To repeat with custom settings:
 
@@ -47,7 +47,7 @@ Generated files live under `build/developer/` and `build/emulator/` by default. 
 
 ```bash
 cmake -S . -B build/core -DCMAKE_BUILD_TYPE=Release \
-  -DBUILD_TESTING=OFF -DCIPHERLYNX_BUILD_TOOLS=OFF \
+  -DBUILD_TESTING=OFF -DCIPHERLYNX_BUILD_TOOLS=ON \
   -DCIPHERLYNX_BUILD_FRONTEND=OFF
 cmake --build build/core --target CipherLynxCore
 ```
@@ -58,7 +58,7 @@ The core exports ABI v1 and links against zlib; it has no GTK3 or SDL2 linkage. 
 
 ```bash
 cmake -S . -B build/ubsan -DCMAKE_BUILD_TYPE=Debug \
-  -DBUILD_TESTING=ON -DCIPHERLYNX_BUILD_TOOLS=OFF \
+  -DBUILD_TESTING=ON -DCIPHERLYNX_BUILD_TOOLS=ON \
   -DCIPHERLYNX_BUILD_FRONTEND=OFF \
   '-DCMAKE_C_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all' \
   '-DCMAKE_CXX_FLAGS=-fsanitize=undefined -fno-sanitize-recover=all' \
@@ -70,7 +70,7 @@ ctest --test-dir build/ubsan --output-on-failure
 
 ## Cartridge and BIOS loading
 
-The user supplies their own 512-byte Atari Lynx BIOS through **File > Load Atari Lynx BIOS**, and then their own cartridge through **File > Load Atari Lynx ROM**. The ROM chooser accepts `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, and `.zip`. ZIP archives must contain **exactly one** recognized cartridge file. Store and Deflate methods are supported; ZIP64, encrypted or split archives and multiple recognized ROMs are refused. The core enforces a 64 MiB ZIP and a 16 MiB expanded ROM limit, validates CRC-32, and does not extract ROMs to disk.
+Ordinary cartridges require a user-supplied 512-byte Atari Lynx BIOS through **File > Load Lynx BIOS**, then **File > Load Atari Lynx ROM**. Valid BS93 RAM executables can launch with or without BIOS. The ROM chooser accepts `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll`, and `.zip`. ZIP archives must contain **exactly one** recognized cartridge file. Store and Deflate methods are supported; ZIP64, encrypted or split archives and multiple recognized ROMs are refused. The core enforces a 64 MiB ZIP and a 16 MiB expanded ROM limit, validates CRC-32, and does not extract ROMs to disk.
 
 **Do not bundle BIOS, game images, screenshot captures from private cartridges, credentials or build caches.**
 

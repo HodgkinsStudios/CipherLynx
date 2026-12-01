@@ -21,7 +21,7 @@ int main(){
     p16(b,0x300B,0x100);p16(b,0x300D,0x100);
     for(unsigned i=0;i<8;++i)b.pokeRam(0x300F+i,static_cast<uint8_t>((i*2<<4)|(i*2+1)));
     b.pokeRam(0x3200,2);b.pokeRam(0x3201,0x12);b.pokeRam(0x3202,0);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
     m.debugAdvanceCycles(1);
     assert(m.debugDmaStatus().active);
     b.write(0xFC90,0);
@@ -29,7 +29,7 @@ int main(){
     m.debugAdvanceCycles(500);
     assert(m.debugDmaStatus().active && m.debugDmaStatus().remaining==remaining);
     assert(b.peekRam(0x4000)==0);
-    b.write(0xFC90,1);
+    b.write(0xFC90,1);b.write(0xFD91,0); // explicit re-grant after BUSEN loss
     m.debugAdvanceCycles(40);
     assert(m.debugDmaStatus().remaining<remaining);
     b.write(0xFC91,0); // abort before all writes are committed

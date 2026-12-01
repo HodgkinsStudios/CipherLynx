@@ -21,8 +21,11 @@ int main(){
     // CP12 models transient clock/borrow bits (MISC bits 2..0), which
     // settle after the oscillator stops; the shifter MSBs and DONE persist.
     assert(shot.read(0x23)==shift && (shot.read(0x27)&0xF8)==(high&0xF8) && shot.read(0x22)==dac);
-    shot.write(0x25,0x48); // RESETDONE is write-only, re-arm one-shot
+    shot.write(0x25,0x48); // hold RESETDONE
     assert(!(shot.read(0x27)&8));
+    shot.advanceCpuCycles(4);
+    assert(!(shot.read(0x27)&8)); // held reset suppresses latch
+    shot.write(0x25,0x08); // release reset
     shot.advanceCpuCycles(4);
     assert(shot.read(0x27)&8);
 

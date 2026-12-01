@@ -25,7 +25,7 @@ static void setup(Machine& m){
     b.pokeRam(0x3304,0);
     b.pokeRam(0x5000,0x41);
     b.pokeRam(0x5050,0x91);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
 }
 int main(){
     const auto dir=fs::temp_directory_path()/("cipherlynx_cp15_coll_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

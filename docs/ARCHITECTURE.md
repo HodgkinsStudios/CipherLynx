@@ -1,6 +1,7 @@
 # CipherLynx — Architecture
 
-**Version:** v0.1 experimental developer preview · **Primary environment:** C++17 / Ubuntu Linux
+
+**Version:** v0.2 experimental developer preview · **Primary environment:** C++17 / Ubuntu Linux
 
 ## Separation of concerns
 
@@ -14,21 +15,21 @@ GTK3 desktop frontend ─── SDL2 keyboard/gamepad/audio
   libCipherLynxCore.so.1
            ├─ 65SC02 interpreter / IRQ dispatch
            ├─ Memory bus, MAPCTL and cartridge access
-           ├─ Mikey timers, LCD scanout, audio, serial TX
+           ├─ Mikey timers, LCD scanout, audio, UART TX/RX and stereo
            ├─ Suzy mathematics, sprite/collision, staged DMA
            └─ CartridgeArchive (ZIP Store/Deflate via zlib)
 ```
 
-The GUI links through the public `include/cipherlynx/core_api.h` entry points. Core consumers need not link GTK or SDL2. The shared library exports the 34 public `cl_*` functions of ABI major 1. Its `.so` SONAME is 1, and it links dynamically against zlib for ZIP loading.
+The GUI links through the public `include/cipherlynx/core_api.h` entry points. Core consumers need not link GTK or SDL2. The shared library exports 38 public (34 original and four additive) `cl_*` functions of ABI major 1. Its `.so` SONAME is 1, and it links dynamically against zlib for ZIP loading.
 
 ## Source responsibilities
 
 | Path | Responsibility |
 |---|---|
-| `src/core/Cpu65SC02.cpp` | 65SC02 instruction execution and nominal timing |
+| `src/core/Cpu65SC02.cpp` | 65SC02 instruction execution and access-edge timing and model-specific instructions |
 | `src/core/CipherLynxCore.cpp` and `.hpp` | Machine state, cartridge, memory mapping, scheduling |
 | `src/core/Hardware.cpp` | Mikey register and timer/display behavior |
-| `src/core/MikeyAudio.cpp` | Provisional 4-channel audio/PCM model |
+| `src/core/MikeyAudio.cpp` | Four-channel audio with stereo PCM |
 | `src/core/SpriteEngine.cpp` | Partial sprite decode, collisions, and staged DMA |
 | `src/core/SuzyMath.cpp` | Suzy arithmetic support |
 | `src/core/CartridgeArchive.cpp` | Validated single-game ZIP parsing and inflation |
@@ -39,7 +40,7 @@ The GUI links through the public `include/cipherlynx/core_api.h` entry points. C
 
 ## Timing and fidelity disclaimer
 
-The CPU scheduler, shared-bus arbitration, sprite FIFO, display DMA and analog audio approximation do **not** establish cycle accuracy. `cl_machine_frame` indicates experimental emulator presentation progress, not certified fully playable game frames. Consult the [independent completeness audit](SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) before relying on the implementation for compatibility claims.
+The CPU scheduler, shared-bus arbitration, sprite FIFO, display DMA and analog audio approximation do **not** establish cycle accuracy. `cl_machine_frame` indicates experimental emulator presentation progress, not certified fully playable game frames. Consult the [hardware implementation and limitations](HARDWARE.md) before relying on the implementation for compatibility claims.
 
 ## Build modes
 

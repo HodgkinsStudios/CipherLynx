@@ -39,6 +39,8 @@ private:
 };
 struct CartridgeHeader {
     bool hasLnxHeader=false;
+    bool homebrew=false;
+    uint16_t loadAddress=0;
     uint16_t pageSize0=0,pageSize1=0,version=0;
     uint8_t rotation=0,audioIn=0,eepromFlags=0;
     std::string name,manufacturer;
@@ -57,15 +59,17 @@ private:
     std::filesystem::path path_;
 };
 // Mikey timer and IRQ subset. The internal event scheduler now uses the
-// hardware 16 MHz master tick; CPU instructions still use nominal 4 MHz
-// timing (variable wait states/bus arbitration remain future work).
+// hardware 16 MHz master tick; the CPU advances individual access edges.
+// Variable DTACK and full physical bus arbitration remain future work.
 struct Mikey {
     std::array<uint8_t,256> registers{};
     std::array<uint8_t,4> audioLevels{};
-    std::array<uint64_t,8> timerPhase{};
+    uint16_t prescalerPhase=0; // shared free-running divider (up to 128us on Timer 6), in master ticks
+    std::array<uint64_t,8> timerPhase{}; // diagnostic phase mirrors
     std::array<uint64_t,8> timerUnderflows{}; // diagnostic, not exposed through C ABI
     uint8_t pending=0;
-    bool cpuBusRequested=false;
+    bool cpuBusRequested=false; // true means CPU yielded the bus
+    bool suzyDonePending=true; // reset requires SDONEACK
     uint64_t horizontalBlankCount=0;
     uint64_t verticalBlankCount=0; // Timer 2 expiry: VBLANK request source
     static constexpr unsigned kAudioRate=48000;
@@ -75,26 +79,37 @@ struct Mikey {
     uint64_t pcmPhase=0;
     int64_t analogFilterQ16=0; // fixed point approximate 4 kHz Lynx mono RC output
     std::deque<int16_t> pcm;
+    std::array<int64_t,2> stereoFilterQ16{};
+    std::deque<std::array<int16_t,2>> stereoPcm;
+    bool stereoHardware=true; // Lynx II; Lynx I routes all channels to both ears
+    std::size_t readStereo(int16_t* output,std::size_t frameCapacity);
     uint64_t generatedAudioSamples=0;
-    // ComLynx UART transmitter state: no peer / RX line connected yet.
+    // ComLynx UART TX/RX on the local shared wire. External transport not yet connected.
     uint8_t uartControl=0,uartHolding=0,uartShift=0,uartBitsRemaining=0;
     bool uartHoldingFull=false,uartTransmitActive=false;
     bool uartLineHigh=true; // diagnostic TX line: true is idle/mark, false is space
-    bool uartParityBit=false; // latched per frame, not a received PARBIT status
+    bool uartParityBit=false;
+    uint8_t uartDivider=0,uartRxShift=0,uartRxData=0xff,uartRxPosition=0,uartErrors=0,uartLowBits=0;
+    bool uartRxReady=false,uartRxParity=false,uartRxParityLatch=false,uartRxBreak=false;
+    bool uartExternalLineHigh=true; // internal test hook for another open-collector transmitter
+    bool uartSoftwareIrq=false;
     uint64_t uartTransmittedBytes=0,uartBitClocks=0;
     std::size_t pendingAudio()const {return pcm.size();}
     std::size_t readAudio(int16_t* output,std::size_t capacity);
     void pushAudioSample(); // sample current DAC state at the 48 kHz sample boundary
-    void clockAudio(unsigned index);
+    void clockAudio(unsigned index,bool software=false);
     void reset();
     uint8_t read(uint8_t reg) const;
+    uint8_t read(uint8_t reg);
     void write(uint8_t reg,uint8_t value);
     void advanceCpuCycles(uint64_t cycles);
     void advanceMasterTicks(uint64_t masterTicks); // CP13 precise sub-CPU cycle events
     bool irqPending() const { return pending!=0; }
 private:
-    void tickTimer(unsigned index);
+    void tickTimer(unsigned index,bool software=false);
     void clockSerialBit();
+    void updateSerialIrq();
+    void receiveSerialBit(bool high);
     unsigned linkedDepth=0; // constrain cyclic programmable timer->audio->timer links
 };
 // Suzy math unit is clocked independently from the CPU. Sprite scanout is
@@ -110,10 +125,13 @@ struct Suzy {
     enum class MathOperation:uint8_t {None,Multiply,Divide};
     MathOperation mathOperation=MathOperation::None;
     bool mathWarning=false,mathCarry=false,unsafeAccess=false;
+    void noteCpuAccess(uint8_t reg);
+    bool mathNegativeA=false,mathNegativeC=false,mathAccumulate=false;
     void reset();
     uint8_t read(uint8_t reg)const;
     void write(uint8_t reg,uint8_t value);
     void advanceCpuCycles(uint64_t cycles);
+    void advanceMasterTicks(uint64_t ticks);
 private:
     void scheduleMultiply();
     void scheduleDivide();
@@ -129,6 +147,12 @@ class CartridgePort {
 public:
     void connect(const Cartridge* cartridge){cartridge_=cartridge;}
     void reset();
+    void configureCartridge(); // new media, not a console reset
+    void advanceMasterTicks(uint64_t ticks);
+    uint8_t readIoData(uint8_t data,uint8_t direction) const;
+    bool audioInHigh() const;
+    const std::filesystem::path& eepromSavePath() const {return eeprom_.savePath;}
+    bool eepromSaveError() const {return eeprom_.saveError;}
     void writeData(uint8_t data,uint8_t direction);
     void writeControl(uint8_t value);
     uint8_t readBank(unsigned bank);
@@ -141,6 +165,26 @@ private:
     uint8_t shift_=0, serial_=0, direction_=0, control_=0;
     uint16_t offset_=0;
     uint64_t strobes_=0;
+    uint8_t ioData_=0;
+    struct Eeprom {
+        enum class State {Start,Command,Read,Write,WriteAll,Done};
+        enum class Operation {None,Write,Erase,WriteAll,EraseAll};
+        State state=State::Start;
+        Operation operation=Operation::None;
+        std::vector<uint16_t> cells;
+        unsigned addressBits=0,wordBits=16,bits=0,address=0;
+        uint32_t shift=0;
+        uint64_t busy=0;
+        bool enabled=false,cs=false,clock=false,output=true;
+        std::filesystem::path savePath;
+        bool saveError=false,saveBlocked=false;
+    } eeprom_;
+    void incrementCounter();
+    void eepromPins();
+    void eepromClock();
+    void eepromCommit();
+    void loadEeprom();
+    void persistEeprom() noexcept;
 };
 // MAPCTL shadow RAM layout, with explicit Mikey/Suzy/cartridge side effects.
 class MemoryBus {
@@ -190,6 +234,12 @@ public:
     }
     static constexpr std::size_t kMaxStagedWrites=262144;
     uint8_t mapctl()const{return mapctl_;}
+    bool instructionMemory(uint16_t a)const {return a<0xFC00 || (a<0xFD00 && (mapctl_&1)) ||
+        (a>=0xFD00 && a<0xFE00 && (mapctl_&2)) || (a>=0xFE00 && a!=0xFFF9);}
+    // Suzy read DTACK has a documented minimum of nine master ticks.
+    unsigned minimumReadTicks(uint16_t a)const {return a>=0xFC00 && a<0xFD00 && !(mapctl_&1) && suzy_?9:5;}
+    void setLynxII(bool enabled){lynxII_=enabled;}
+    bool lynxII()const{return lynxII_;}
 private:
     std::array<uint8_t,kRamSize> ram_{};
     const BootRom* boot_=nullptr;
@@ -198,23 +248,33 @@ private:
     const InputState* input_=nullptr;
     CartridgePort* port_=nullptr;
     uint8_t mapctl_=0;
+    bool lynxII_=true; // default keeps Rockwell bit extensions (Lynx II)
     bool staging_=false,stagingOverflow_=false;
     std::array<uint8_t,kRamSize> stagedRam_{};
     std::vector<RamWrite> stagedWrites_;
 };
 
 // Functional interpreter for the standard 6502 and CMOS 65C02 instruction set.
-// This is NOT cycle-accurate Lynx execution; external bus wait states and IRQs
-// are explicitly unimplemented. step() is provided for isolated CPU tests.
+// Access-edge timing and interrupt entry are modeled; full physical
+// bus timing remains approximate. step() also supports isolated CPU tests.
 struct Cpu65SC02 {
     uint8_t a=0,x=0,y=0,p=0x24,sp=0xFD;
     uint16_t pc=0;
     uint64_t ticks=0;
     uint64_t fallbackOpcodes=0; // diagnostic: unknown 65SC02 opcode fallback executions
     bool waiting=false,stopped=false;
+    bool fetchStreamOpen=false;
+    bool irqPollBlocked=false;
+    bool diagnosticWaitStop=false; // isolated synthetic tests only, never normal Lynx execution
+    unsigned lastMasterTicks=0;
+    uint64_t masterTicks=0;
     void reset(MemoryBus& bus);
-    unsigned step(MemoryBus& bus);
-    void interrupt(MemoryBus& bus, bool nmi);
+    // Optional hardware clock sink: each real or internal CPU cycle is
+    // advanced before the corresponding bus transaction. Isolated CPU tests
+    // may leave the sink null while retaining cycle accounting.
+    using CycleSink=void(*)(void*,unsigned);
+    unsigned step(MemoryBus& bus,CycleSink sink=nullptr,void* context=nullptr);
+    void interrupt(MemoryBus& bus, bool nmi,CycleSink sink=nullptr,void* context=nullptr);
 };
 
 enum class ExecutionStatus {NoBios,NoCartridge,NotImplemented,Rendered};
@@ -225,6 +285,7 @@ public:
     Result loadCartridge(const std::filesystem::path& file);
     void reset();
     bool biosLoaded()const{return bios_.present();}
+    bool canExecute()const{return bios_.present() || (cartridge_.present() && cartridge_.header().homebrew); }
     bool cartridgeLoaded()const{return cartridge_.present();}
     ExecutionStatus frame();
     void setPaused(bool value){paused_=value;}
@@ -245,7 +306,17 @@ public:
     bool debugCapture4bpp(); // passive LCD scanout for hardware testing only
     struct SpriteReport {uint32_t sprites=0,lines=0,pixels=0;bool supported=true;};
     SpriteReport debugRenderSprites(); // bounded partial renderer, not Suzy DMA
-    void debugAdvanceCycles(uint64_t cycles); // advance hardware while CPU halted
+    void debugAdvanceCycles(uint64_t cycles);
+    uint64_t debugMasterTicks()const{return masterTicksElapsed_;}
+    uint64_t debugLcdCpuWaitTicks()const{return lcdCpuWaitTicks_;}
+    uint64_t debugLcdSpriteWaitTicks()const{return lcdSpriteWaitTicks_;}
+    // Experimental LCD contention is retained for hardware diagnostics,
+    // disabled by default until the real request/grant timing is resolved.
+    void debugEnableLcdBusContention(bool enabled){lcdBusContention_=enabled;if(!enabled)lcdBusHoldUntil_=0;}
+    void setLynxII(bool enabled){bus_.setLynxII(enabled);mikey_.stereoHardware=enabled;}
+    bool lynxII()const{return bus_.lynxII();}
+    void debugEnableWaitStop(bool enabled){cpu_.diagnosticWaitStop=enabled;}
+    void debugAdvanceMasterTicks(uint64_t ticks); // advance hardware while CPU halted
     struct VideoStatus {uint64_t capturedLines=0,completedFrames=0;uint32_t currentLine=0;};
     VideoStatus debugVideoStatus() const {return {capturedLines_,completedFrames_,lineCursor_};}
     struct DmaStatus {bool armed=false,active=false,cpuSleeping=false;uint64_t remaining=0,completed=0;};
@@ -257,6 +328,8 @@ public:
     uint64_t debugFrameSyncFallbacks() const {return frameSyncFallbacks_;}
     std::size_t audioAvailable()const{return mikey_.pendingAudio();}
     std::size_t readAudio(int16_t* data,std::size_t samples){return mikey_.readAudio(data,samples);}
+    std::size_t stereoAvailable()const{return mikey_.stereoPcm.size();}
+    std::size_t readStereo(int16_t* data,std::size_t frames){return mikey_.readStereo(data,frames);}
 private:
     BootRom bios_;
     Cartridge cartridge_;
@@ -275,6 +348,17 @@ private:
     uint32_t scanlinePhase_=0; // linked Timer2 overscan phase
     uint16_t activeDisplayAddress_=0; // DMA latch: DISPADR changes at frame reload
     bool displayAddressValid_=false;
+    uint64_t observedHblank_=0,observedVblank_=0;
+    uint64_t lcdBusHoldUntil_=0,lcdCpuWaitTicks_=0,lcdSpriteWaitTicks_=0;
+    struct LcdScanout {
+        bool active=false,prefetchValid=false,flip=false,fourBit=true;
+        unsigned row=0,visibleLines=0,pixel=0,fetch=0,prefetchRow=0;
+        uint16_t address=0,prefetchAddress=0;
+        uint8_t prefetchControl=0;
+        uint64_t nextPixel=UINT64_MAX,nextFetch=UINT64_MAX;
+        std::array<uint8_t,160> pens{};
+        std::array<uint8_t,16> prefetch{};
+    } lcd_;
     // Scheduled Suzy DMA fetches the current SCB when it owns the bus and
     // then fetches/decodes subsequent compressed source rows only after
     // previous-row memory transactions have committed. Bitmap nibble merges
@@ -305,6 +389,9 @@ private:
     uint64_t spriteDmaTotal_=0;
     uint64_t spriteDmaStartupRemaining_=0;
     uint32_t frameCycleDebt_=0;
+    bool lcdBusContention_=false;
+    uint64_t masterTicksElapsed_=0;
+    unsigned spriteMasterRemainder_=0;
     uint64_t frameSyncFallbacks_=0;
     SpriteDmaState initialSpriteState() const;
     SpriteReport renderSpriteSlice(SpriteDmaState& state);
@@ -314,7 +401,13 @@ private:
     void advanceSpriteDma(uint64_t cycles);
     void cancelSpriteDmaIfStopped();
     void captureDisplayLine();
+    void onHorizontalBlank();
+    void serviceLcdEvents();
+    void fetchLcdGroup(unsigned row,unsigned group,uint8_t* pens);
+    bool timedLcd() const;
     void startSpriteIfReady();
+    void reconcileBusGrant();
+    void advanceMasterTicks(uint64_t ticks,bool cpuExecuting);
 };
 std::filesystem::path applicationDataDirectory();
 std::filesystem::path persistedBootRomPath();

@@ -1,5 +1,5 @@
 // CipherLynx CP12: independently checked left-shift LFSR, status pulses, and audio mixing.
-// Independent of SDL/GTK. Audio uses 48 kHz mono, an approximate 4 kHz
+// Independent of SDL/GTK. Audio uses 48 kHz mono/stereo, an approximate 4 kHz
 // digital RC stage, and remains unvalidated against silicon audio traces.
 #include "CipherLynxCore.hpp"
 #include <algorithm>
@@ -19,18 +19,29 @@ std::size_t Mikey::readAudio(int16_t* dst,std::size_t count){
     for(std::size_t i=0;i<n;++i){dst[i]=pcm.front();pcm.pop_front();}
     return n;
 }
-void Mikey::clockAudio(unsigned index){
+std::size_t Mikey::readStereo(int16_t* dst,std::size_t frames){
+    if(!dst && frames)return 0;
+    const auto n=std::min(frames,stereoPcm.size());
+    for(std::size_t i=0;i<n;++i){
+        const auto frame=stereoPcm.front();stereoPcm.pop_front();
+        dst[2*i]=frame[0];dst[2*i+1]=frame[1];
+    }
+    return n;
+}
+void Mikey::clockAudio(unsigned index,bool software){
     if(index>=4)return;
     const unsigned base=0x20+index*8;
     const uint8_t control=registers[base+5];
-    if(!(control&8) || ((registers[base+7]&0x08) && !(control&0x10)))return;
+    if(!software && !(control&8))return;
+    if(control&0x40)registers[base+7]&=static_cast<uint8_t>(~8u);
+    if(!software && (registers[base+7]&8) && !(control&0x10))return;
     if(linkedDepth>=16)return; // all-zero programmable link ring must not recurse indefinitely
     ++linkedDepth;
     uint8_t& counter=registers[base+6];
     registers[base+7]=static_cast<uint8_t>((registers[base+7]&~0x07u)|0x06u);
     if(counter){--counter;--linkedDepth;return;}
     registers[base+7]=static_cast<uint8_t>((registers[base+7]&~0x07u)|0x07u);
-    registers[base+7]|=0x08; // provisional audio timer-done latch
+    if(!(control&0x40))registers[base+7]|=0x08;
     ++audioShiftClocks[index];
     if(control&0x10)counter=registers[base+4];
     // Active shift register: 12 bits split between +3 and +7[7:4].
@@ -52,10 +63,9 @@ void Mikey::clockAudio(unsigned index){
     const int volume=sign8(registers[base]);
     const int delta=(input?volume:-volume);
     if(control&0x20){
-        // The Lynx integrator clamps at *physical* 8-bit DAC rails ($00,$FF),
-        // not at signed -128/+127; the input volume remains two's-complement.
-        const int summed=int(registers[base+2])+delta;
-        registers[base+2]=static_cast<uint8_t>(std::clamp(summed,0,255));
+        // Hardware measurements: signed integration and signed clipping.
+        const int summed=sign8(registers[base+2])+delta;
+        registers[base+2]=static_cast<uint8_t>(std::clamp(summed,-128,127));
     }else registers[base+2]=static_cast<uint8_t>(delta&255);
     if(index<3 && (registers[base+8+5]&0x0F)==0x0F)clockAudio(index+1);
     // The second programmable timer/audio ring closes at AUD3 -> TIM1.
@@ -66,14 +76,12 @@ void Mikey::pushAudioSample(){
     // Called at *each* 48 kHz phase boundary, not after all oscillator
     // updates in a CPU-cycle batch. This prevents aliasing a whole block
     // to its last DAC value (CP10 bug).
-    // Original Lynx routes every DAC to mono. Later Lynx-II boards expose
-    // per-ear channel disabling/attenuation. The stable C ABI is mono, so
-    // fold the two hardware ears down to their average after routing.
-    // With the reset routing registers both ears receive the same 4 channels;
-    // existing original-Lynx mono behavior is thus unchanged.
+    // Lynx II routes and attenuates each ear separately. Preserve the ABI-v1
+    // legacy mono filter/output exactly, and provide a separate stereo queue.
+    // Lynx I has no stereo routing; both ears receive the same DAC sum.
     int32_t left=0,right=0;
-    const uint8_t routing=registers[0x50];
-    const uint8_t attenEnable=registers[0x44];
+    const uint8_t routing=stereoHardware?registers[0x50]:0;
+    const uint8_t attenEnable=stereoHardware?registers[0x44]:0;
     for(unsigned channel=0;channel<4;++channel){
         const int dac=sign8(registers[0x20+8*channel+2]);
         const uint8_t atten=registers[0x40+channel];
@@ -94,6 +102,16 @@ void Mikey::pushAudioSample(){
     const auto sample=static_cast<int16_t>(std::clamp<int64_t>(analogFilterQ16/65536,-32768,32767));
     if(pcm.size()>=kMaxAudioSamples)pcm.pop_front();
     pcm.push_back(sample);
+    std::array<int16_t,2> frame{};
+    const std::array<int32_t,2> ears{left,right};
+    for(unsigned ear=0;ear<2;++ear){
+        const auto target=int64_t(std::clamp((ears[ear]*64)/15,-32768,32767))*65536;
+        auto& filter=stereoFilterQ16[ear];
+        filter+=((target-filter)*alphaQ16)/65536;
+        frame[ear]=static_cast<int16_t>(std::clamp<int64_t>(filter/65536,-32768,32767));
+    }
+    if(stereoPcm.size()>=kMaxAudioSamples)stereoPcm.pop_front();
+    stereoPcm.push_back(frame);
     ++generatedAudioSamples;
 }
 } // namespace cipherlynx

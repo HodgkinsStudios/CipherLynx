@@ -5,7 +5,7 @@
 #include <string.h>
 int main(void){
     assert(cl_core_abi_version()==1);
-    assert(strcmp(cl_core_version(),"0.1.0")==0);
+    assert(strcmp(cl_core_version(),"0.2.0")==0);
     cl_machine* a=cl_machine_create();cl_machine* b=cl_machine_create();
     assert(a&&b&&a!=b);
     assert(cl_machine_frame(a)==CL_FRAME_NO_BIOS);

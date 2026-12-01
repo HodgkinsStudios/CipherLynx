@@ -41,7 +41,7 @@ int main(int argc,char** argv){
  }
  std::cout<<"steps="<<limit<<" BIOS-region steps="<<biosSteps<<" RAM-region steps="<<ramSteps
           <<" cart_strobes="<<cartStrobes<<" irq_observations="<<irq<<" stalled="<<stalled
-          <<" nominal_cycles="<<nominalCycles<<" master_ticks_est="<<(nominalCycles*4)<<"\n";
+          <<" nominal_cycles="<<nominalCycles<<" master_ticks="<<m.debugMasterTicks()<<"\n";
  std::vector<std::pair<uint16_t,uint64_t>> top(histogram.begin(),histogram.end());
  std::sort(top.begin(),top.end(),[](auto a,auto b){return a.second>b.second;});
  std::cout<<"Unique PCs in last 50,000 steps: "<<histogram.size()<<"\n";

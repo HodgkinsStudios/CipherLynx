@@ -34,6 +34,7 @@ public:
     bool frame();
     bool copyFrame(std::array<uint32_t,CL_SCREEN_WIDTH*CL_SCREEN_HEIGHT>& output)const;
     std::size_t readAudio(int16_t* output,std::size_t samples);
+    std::size_t readStereo(int16_t* output,std::size_t frames);
 private:
     cl_machine* handle_=nullptr;
     InputState input_{};

@@ -22,7 +22,7 @@ static void setup(Machine& m){
     reg16(b,0xFC08,0x4000);reg16(b,0xFC10,0x3000);
     sprite(b,0x3000,0x3100,0x3300,0,1);
     sprite(b,0x3100,0,0x3310,2,2);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
     m.debugAdvanceCycles(1);
     assert(m.debugDmaStatus().active);
 }
@@ -57,7 +57,7 @@ int main(){
     m.debugAdvanceCycles(200);
     assert(m.debugDmaStatus().remaining==remaining);
     assert(b.peekRam(0x4000)==0 && b.peekRam(0x4001)==0);
-    b.write(0xFC90,1);m.debugAdvanceCycles(300);
+    b.write(0xFC90,1);b.write(0xFD91,0);m.debugAdvanceCycles(300);
     assert(m.debugDmaStatus().completed==1 && b.peekRam(0x4000)==0x10 && b.peekRam(0x4001)==0x20);
 
     // A cyclic SCB list is bounded and must release the CPU bus rather than hang.

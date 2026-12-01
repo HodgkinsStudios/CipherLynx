@@ -1,23 +1,20 @@
 ---
 name: Bug report
-about: Report a reproducible CipherLynx bug without uploading commercial ROMs or BIOS
+about: Report an emulator defect using reproducible evidence
 title: "[Bug] "
 labels: bug
-assignees: ""
 ---
 
-**Version / commit:**
+**CipherLynx version / commit and Ubuntu version:**
 
-**Ubuntu version, compiler and build mode:**
+**ROM format, filename and SHA-256 (no ROM attachment):**
 
-**Expected behavior:**
+**BIOS configuration and Lynx model:**
 
-**Observed behavior:**
+**Expected behavior and actual result:**
 
-**Reproduction steps (with publicly redistributable test input if possible):**
+**Steps to reproduce, including input sequence:**
 
-**Relevant build/test output:**
+**Relevant logs / publicly redistributable synthetic test:**
 
-**Known hardware comparison or source reference (optional):**
-
-**Please do not attach Atari Lynx BIOS files, commercial ROMs or private game captures.**
+Do not attach commercial ROMs, BIOS images, private saves or credentials.

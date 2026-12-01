@@ -1,5 +1,6 @@
 #include "CipherLynxCore.hpp"
 #include <array>
+#include <algorithm>
 #include <cstdint>
 #include <initializer_list>
 
@@ -71,66 +72,93 @@ const std::array<Def,256>& decoder() {
         set(Op::NOP,Mode::IMM,2,{0x02,0x22,0x42,0x62,0x82,0xC2,0xE2});
         set(Op::NOP,Mode::ZP,3,{0x44});set(Op::NOP,Mode::ZPX,4,{0x54,0xD4,0xF4});
         set(Op::NOP,Mode::ABS,4,{0x5C});set(Op::NOP,Mode::ABX,4,{0xDC,0xFC});
+        // Hardware-observed reserved one-byte NOPs; keep explicit WAI/STP
+        // extensions pending independent model-specific verification.
+        for(int i=0;i<16;++i){set(Op::NOP,Mode::IMP,1,{i*16+3});
+            if(i!=12 && i!=13)set(Op::NOP,Mode::IMP,1,{i*16+11});}
         return t;
     }();
     return table;
 }
 }
 void Cpu65SC02::reset(MemoryBus& b) {
-    a=x=y=0;p=0x24;sp=0xFD;ticks=0;fallbackOpcodes=0;waiting=stopped=false;
-    pc=static_cast<uint16_t>(b.read(0xFFFC) | (static_cast<unsigned>(b.read(0xFFFD))<<8));
+    a=x=y=0;p=0x24;sp=0xFD;ticks=0;fallbackOpcodes=0;waiting=stopped=false;fetchStreamOpen=false;irqPollBlocked=false;lastMasterTicks=0;masterTicks=0;
+    const unsigned lo=b.read(0xFFFC);pc=static_cast<uint16_t>(lo | (static_cast<unsigned>(b.read(0xFFFD))<<8));
 }
-void Cpu65SC02::interrupt(MemoryBus& b,bool nmi) {
+void Cpu65SC02::interrupt(MemoryBus& b,bool nmi,CycleSink sink,void* context) {
+    lastMasterTicks=0;
     if(stopped)return;
     if(!nmi && (p&4)) {waiting=false;return;}
     waiting=false;
-    auto push=[&](uint8_t v){b.write(static_cast<uint16_t>(0x100|sp--),v);};
+    auto clock=[&](){if(sink)sink(context,5);};
+    clock();clock();
+    auto push=[&](uint8_t v){clock();b.write(static_cast<uint16_t>(0x100|sp--),v);};
     push(static_cast<uint8_t>(pc>>8));push(static_cast<uint8_t>(pc));push(static_cast<uint8_t>((p|0x20)&~0x10));
     p=static_cast<uint8_t>((p|0x24)&~0x08);
     auto v=static_cast<uint16_t>(nmi?0xFFFA:0xFFFE);
-    pc=static_cast<uint16_t>(b.read(v)|(static_cast<unsigned>(b.read(static_cast<uint16_t>(v+1)))<<8));
-    ticks+=7;
+    clock();const unsigned lo=b.read(v);clock();pc=static_cast<uint16_t>(lo|(static_cast<unsigned>(b.read(static_cast<uint16_t>(v+1)))<<8));
+    ticks+=7;fetchStreamOpen=false;irqPollBlocked=false;lastMasterTicks=35;masterTicks+=35;
 }
-unsigned Cpu65SC02::step(MemoryBus& b) {
+unsigned Cpu65SC02::step(MemoryBus& b,CycleSink sink,void* context) {
     if(stopped||waiting)return 0;
     constexpr uint8_t C=1,Z=2,I=4,D=8,B=16,U=32,V=64,N=128;
-    const uint8_t code=b.read(pc++);const Def d=decoder()[code];
+    unsigned elapsed=0,busCycles=0;
+    auto clock=[&](unsigned n){++busCycles;elapsed+=n;if(sink)sink(context,n);};
+    auto idle=[&](){clock(5);};
+    auto fetch=[&]() -> uint8_t {
+        const uint16_t at=pc++;
+        const bool memory=b.instructionMemory(at);
+        const bool fast=memory && fetchStreamOpen && !(b.mapctl()&0x80) && (at&15);
+        clock(fast?4:b.minimumReadTicks(at));
+        fetchStreamOpen=memory;
+        return b.read(at);
+    };
+    auto readData=[&](uint16_t at){fetchStreamOpen=false;clock(b.minimumReadTicks(at));return b.read(at);};
+    auto writeData=[&](uint16_t at,uint8_t value){fetchStreamOpen=false;clock(5);b.write(at,value);};
+    const uint8_t code=fetch();Def d=decoder()[code];
+    if((!b.lynxII() && ((code&0x0F)==7 || (code&0x0F)==15)) ||
+       (!diagnosticWaitStop && (code==0xCB || code==0xDB)))d={Op::NOP,Mode::IMP,1,true};
+    const bool iWasSet=(p&I)!=0;
     if(!d.known)++fallbackOpcodes;
     unsigned cycles=d.cycles;uint16_t addr=0;bool crossed=false;
-    auto fetch=[&]() -> uint8_t {return b.read(pc++);};
     auto word=[&]() -> uint16_t {unsigned lo=fetch();return static_cast<uint16_t>(lo|(static_cast<unsigned>(fetch())<<8));};
-    auto indirectZp=[&](uint8_t zp)->uint16_t {unsigned lo=b.read(zp);return static_cast<uint16_t>(lo|(static_cast<unsigned>(b.read(static_cast<uint8_t>(zp+1)))<<8));};
+    auto indirectZp=[&](uint8_t zp)->uint16_t {unsigned lo=readData(zp);return static_cast<uint16_t>(lo|(static_cast<unsigned>(readData(static_cast<uint8_t>(zp+1)))<<8));};
     auto nz=[&](uint8_t v){p=static_cast<uint8_t>((p&~(N|Z))|(v==0?Z:0)|(v&N));};
     auto cmp=[&](uint8_t lhs,uint8_t rhs){const int diff=lhs-rhs;p=static_cast<uint8_t>((p&~C)|(lhs>=rhs?C:0));nz(static_cast<uint8_t>(diff));};
-    auto push=[&](uint8_t v){b.write(static_cast<uint16_t>(0x100|sp--),v);};
-    auto pull=[&]()->uint8_t{return b.read(static_cast<uint16_t>(0x100|++sp));};
-    int8_t rel=0;
+    auto push=[&](uint8_t v){writeData(static_cast<uint16_t>(0x100|sp--),v);};
+    auto pull=[&]()->uint8_t{return readData(static_cast<uint16_t>(0x100|++sp));};
+    int8_t rel=0;uint8_t bitBranchValue=0;
     switch(d.mode) {
         case Mode::IMP:case Mode::ACC:break;
-        case Mode::IMM:addr=pc++;break;
+        case Mode::IMM:addr=fetch();break;
         case Mode::ZP:addr=fetch();break;
-        case Mode::ZPX:addr=static_cast<uint8_t>(fetch()+x);break;
-        case Mode::ZPY:addr=static_cast<uint8_t>(fetch()+y);break;
-        case Mode::ABS:addr=word();break;
+        case Mode::ZPX:addr=static_cast<uint8_t>(fetch()+x);idle();break;
+        case Mode::ZPY:addr=static_cast<uint8_t>(fetch()+y);idle();break;
+        case Mode::ABS:addr=d.op==Op::JSR?fetch():word();break;
         case Mode::ABX:{uint16_t base=word();addr=static_cast<uint16_t>(base+x);crossed=(base&0xFF00)!=(addr&0xFF00);break;}
         case Mode::ABY:{uint16_t base=word();addr=static_cast<uint16_t>(base+y);crossed=(base&0xFF00)!=(addr&0xFF00);break;}
-        case Mode::IZX:addr=indirectZp(static_cast<uint8_t>(fetch()+x));break;
+        case Mode::IZX:{uint8_t zp=static_cast<uint8_t>(fetch()+x);idle();addr=indirectZp(zp);break;}
         case Mode::IZY:{uint16_t base=indirectZp(fetch());addr=static_cast<uint16_t>(base+y);crossed=(base&0xFF00)!=(addr&0xFF00);break;}
         case Mode::IZP:addr=indirectZp(fetch());break;
         case Mode::REL:rel=static_cast<int8_t>(fetch());break;
-        case Mode::IND:{uint16_t ptr=word();addr=static_cast<uint16_t>(b.read(ptr)|(static_cast<unsigned>(b.read(static_cast<uint16_t>(ptr+1)))<<8));break;}
-        case Mode::IAX:{uint16_t ptr=static_cast<uint16_t>(word()+x);addr=static_cast<uint16_t>(b.read(ptr)|(static_cast<unsigned>(b.read(static_cast<uint16_t>(ptr+1)))<<8));break;}
-        case Mode::ZPR:addr=fetch();rel=static_cast<int8_t>(fetch());break;
+        case Mode::IND:{uint16_t ptr=word();unsigned lo=readData(ptr);addr=static_cast<uint16_t>(lo|(static_cast<unsigned>(readData(static_cast<uint16_t>(ptr+1)))<<8));break;}
+        case Mode::IAX:{uint16_t ptr=static_cast<uint16_t>(word()+x);unsigned lo=readData(ptr);addr=static_cast<uint16_t>(lo|(static_cast<unsigned>(readData(static_cast<uint16_t>(ptr+1)))<<8));break;}
+        case Mode::ZPR:addr=fetch();bitBranchValue=readData(addr);rel=static_cast<int8_t>(fetch());idle();break;
     }
     auto branch=[&](bool take) {
         if(!take)return;
         uint16_t before=pc;pc=static_cast<uint16_t>(pc+rel);
+        if(rel)fetchStreamOpen=false;
         ++cycles;if((before&0xFF00)!=(pc&0xFF00))++cycles;
     };
     // Page penalties are for read/ALU instructions, not stores/RMW.
     bool reading=(d.op==Op::LDA||d.op==Op::LDX||d.op==Op::LDY||d.op==Op::ORA||d.op==Op::AND||d.op==Op::EOR||d.op==Op::ADC||d.op==Op::SBC||d.op==Op::CMP||d.op==Op::CPX||d.op==Op::CPY||d.op==Op::BIT);
     if(reading&&crossed)++cycles;
-    auto rd=[&]()->uint8_t{return b.read(addr);};
+    if((d.mode==Mode::ABX || d.mode==Mode::ABY || d.mode==Mode::IZY) &&
+       ((reading && crossed) || (!reading && d.op!=Op::NOP)))idle();
+    // CMOS RMW performs a second read (not an idle or dummy write).
+    // It can trigger peripheral side effects and incur the register DTACK.
+    auto rd=[&]()->uint8_t{return d.mode==Mode::IMM?static_cast<uint8_t>(addr):readData(addr);};
     switch(d.op) {
       case Op::ORA:a|=rd();nz(a);break;
       case Op::AND:a&=rd();nz(a);break;
@@ -164,7 +192,7 @@ unsigned Cpu65SC02::step(MemoryBus& b) {
         } else p=static_cast<uint8_t>((p&~C)|(sum>255?C:0));
         a=static_cast<uint8_t>(sum);p=static_cast<uint8_t>((p&~V)|(overflow?V:0));nz(a);break;
       }
-      case Op::STA:b.write(addr,a);break;
+      case Op::STA:writeData(addr,a);break;
       case Op::LDA:a=rd();nz(a);break;
       case Op::CMP:cmp(a,rd());break;
       case Op::ASL:case Op::ROL:case Op::LSR:case Op::ROR:{
@@ -175,19 +203,19 @@ unsigned Cpu65SC02::step(MemoryBus& b) {
           else if(d.op==Op::LSR)v=static_cast<uint8_t>(v>>1);
           else v=static_cast<uint8_t>((v>>1)|(oldCarry<<7));
           p=static_cast<uint8_t>((p&~C)|(carry?C:0));nz(v);
-          if(d.mode==Mode::ACC)a=v;else b.write(addr,v);break;
+          if(d.mode==Mode::ACC)a=v;else {(void)readData(addr);writeData(addr,v);}break;
       }
-      case Op::STX:b.write(addr,x);break;
+      case Op::STX:writeData(addr,x);break;
       case Op::LDX:x=rd();nz(x);break;
-      case Op::DEC:case Op::INC:{uint8_t v=static_cast<uint8_t>(rd()+(d.op==Op::INC?1:-1));b.write(addr,v);nz(v);break;}
+      case Op::DEC:case Op::INC:{uint8_t v=static_cast<uint8_t>(rd()+(d.op==Op::INC?1:-1));(void)readData(addr);writeData(addr,v);nz(v);break;}
       case Op::BIT:{uint8_t v=rd();p=static_cast<uint8_t>((p&~Z)|((a&v)?0:Z));if(d.mode!=Mode::IMM)p=static_cast<uint8_t>((p&~(N|V))|(v&(N|V)));break;}
       case Op::JMP:pc=addr;break;
-      case Op::JSR:{uint16_t ret=static_cast<uint16_t>(pc-1);push(static_cast<uint8_t>(ret>>8));push(static_cast<uint8_t>(ret));pc=addr;break;}
-      case Op::RTS:{unsigned lo=pull();pc=static_cast<uint16_t>((lo|(static_cast<unsigned>(pull())<<8))+1);break;}
-      case Op::RTI:{p=static_cast<uint8_t>(pull()|U);unsigned lo=pull();pc=static_cast<uint16_t>(lo|(static_cast<unsigned>(pull())<<8));break;}
-      case Op::BRK:{++pc;push(static_cast<uint8_t>(pc>>8));push(static_cast<uint8_t>(pc));push(static_cast<uint8_t>(p|U|B));p=static_cast<uint8_t>((p|I|U)&~D);pc=static_cast<uint16_t>(b.read(0xFFFE)|(static_cast<unsigned>(b.read(0xFFFF))<<8));break;}
+      case Op::JSR:{uint16_t ret=pc;idle();push(static_cast<uint8_t>(ret>>8));push(static_cast<uint8_t>(ret));pc=static_cast<uint16_t>(addr|(unsigned(fetch())<<8));fetchStreamOpen=false;break;}
+      case Op::RTS:{idle();idle();unsigned lo=pull();pc=static_cast<uint16_t>((lo|(static_cast<unsigned>(pull())<<8))+1);break;}
+      case Op::RTI:{idle();idle();p=static_cast<uint8_t>(pull()|U);unsigned lo=pull();pc=static_cast<uint16_t>(lo|(static_cast<unsigned>(pull())<<8));break;}
+      case Op::BRK:{fetch();push(static_cast<uint8_t>(pc>>8));push(static_cast<uint8_t>(pc));push(static_cast<uint8_t>(p|U|B));p=static_cast<uint8_t>((p|I|U)&~D);const unsigned lo=readData(0xFFFE);pc=static_cast<uint16_t>(lo|(static_cast<unsigned>(readData(0xFFFF))<<8));break;}
       case Op::CPX:cmp(x,rd());break;case Op::CPY:cmp(y,rd());break;
-      case Op::LDY:y=rd();nz(y);break;case Op::STY:b.write(addr,y);break;
+      case Op::LDY:y=rd();nz(y);break;case Op::STY:writeData(addr,y);break;
       case Op::BPL:branch(!(p&N));break;case Op::BMI:branch(p&N);break;
       case Op::BVC:branch(!(p&V));break;case Op::BVS:branch(p&V);break;
       case Op::BCC:branch(!(p&C));break;case Op::BCS:branch(p&C);break;
@@ -199,20 +227,29 @@ unsigned Cpu65SC02::step(MemoryBus& b) {
       case Op::TAX:x=a;nz(x);break;case Op::TAY:y=a;nz(y);break;
       case Op::TXA:a=x;nz(a);break;case Op::TYA:a=y;nz(a);break;
       case Op::TSX:x=sp;nz(x);break;case Op::TXS:sp=x;break;
-      case Op::PHA:push(a);break;case Op::PHP:push(static_cast<uint8_t>(p|B|U));break;
-      case Op::PLA:a=pull();nz(a);break;case Op::PLP:p=static_cast<uint8_t>(pull()|U);break;
+      case Op::PHA:idle();push(a);break;case Op::PHP:idle();push(static_cast<uint8_t>(p|B|U));break;
+      case Op::PLA:idle();idle();a=pull();nz(a);break;case Op::PLP:idle();idle();p=static_cast<uint8_t>(pull()|U);break;
       case Op::INX:++x;nz(x);break;case Op::INY:++y;nz(y);break;
       case Op::DEX:--x;nz(x);break;case Op::DEY:--y;nz(y);break;
-      case Op::STZ:b.write(addr,0);break;
-      case Op::TRB:case Op::TSB:{uint8_t v=rd();p=static_cast<uint8_t>((p&~Z)|((v&a)?0:Z));b.write(addr,d.op==Op::TRB?static_cast<uint8_t>(v&~a):static_cast<uint8_t>(v|a));break;}
-      case Op::PHX:push(x);break;case Op::PHY:push(y);break;
-      case Op::PLX:x=pull();nz(x);break;case Op::PLY:y=pull();nz(y);break;
+      case Op::STZ:writeData(addr,0);break;
+      case Op::TRB:case Op::TSB:{uint8_t v=rd();(void)readData(addr);p=static_cast<uint8_t>((p&~Z)|((v&a)?0:Z));writeData(addr,d.op==Op::TRB?static_cast<uint8_t>(v&~a):static_cast<uint8_t>(v|a));break;}
+      case Op::PHX:idle();push(x);break;case Op::PHY:idle();push(y);break;
+      case Op::PLX:idle();idle();x=pull();nz(x);break;case Op::PLY:idle();idle();y=pull();nz(y);break;
       case Op::INA:++a;nz(a);break;case Op::DEA:--a;nz(a);break;
       case Op::WAI:waiting=true;break;case Op::STP:stopped=true;break;
-      case Op::RMB:case Op::SMB:{unsigned bit=(code>>4)&7;uint8_t v=rd();b.write(addr,d.op==Op::RMB?static_cast<uint8_t>(v&~(1u<<bit)):static_cast<uint8_t>(v|(1u<<bit)));break;}
-      case Op::BBR:case Op::BBS:{unsigned bit=(code>>4)&7;uint8_t v=rd();bool present=(v&(1u<<bit))!=0;branch(present==(d.op==Op::BBS));break;}
+      case Op::RMB:case Op::SMB:{unsigned bit=(code>>4)&7;uint8_t v=rd();(void)readData(addr);writeData(addr,d.op==Op::RMB?static_cast<uint8_t>(v&~(1u<<bit)):static_cast<uint8_t>(v|(1u<<bit)));break;}
+      case Op::BBR:case Op::BBS:{unsigned bit=(code>>4)&7;bool present=(bitBranchValue&(1u<<bit))!=0;branch(present==(d.op==Op::BBS));break;}
       case Op::NOP:break;
     }
-    p|=U;ticks+=cycles;return cycles;
+    // IRQ polling occurs before the final cycle. CLI/PLP enabling IRQs
+    // defers entry until after a subsequent polling instruction. One-cycle
+    // reserved NOPs have no polling cycle, so a whole run defers service.
+    irqPollBlocked=cycles==1 || ((d.op==Op::CLI || d.op==Op::PLP) && iWasSet && !(p&I));
+    // Remaining internal cycles (e.g. branch, decimal adjust) have no
+    // externally visible memory transaction in this interpreter.
+    while(busCycles<cycles)idle();
+    p|=U;ticks+=cycles;
+    lastMasterTicks=elapsed;masterTicks+=lastMasterTicks;
+    return cycles;
 }
 } // namespace cipherlynx

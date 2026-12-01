@@ -11,10 +11,11 @@ static int16_t sampleAfterSettle(Mikey& m){
     return a.back();
 }
 int main(){
-    // Clock/borrow flags are hardware generated and not writable timer bytes.
+    // DONE is writable, BORROW_IN injects one clock; dynamic flags settle.
     Mikey m;m.reset();m.write(0x04,0);m.write(0x06,1);m.write(0x05,0x98);
-    m.write(0x07,0xFF);
-    assert(m.read(0x07)==0);
+    m.write(0x07,0x08);
+    assert(m.read(0x07)==8);
+    m.write(0x07,0);assert(m.read(0x07)==0);
     m.advanceCpuCycles(3);assert((m.read(0x07)&0x07)==0);
     m.advanceCpuCycles(1);assert((m.read(0x07)&0x07)==6);
     m.advanceCpuCycles(1);assert((m.read(0x07)&0x07)==0);

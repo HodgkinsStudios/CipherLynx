@@ -15,7 +15,7 @@ int main(){
         rom[0x1FC]=0x00;rom[0x1FD]=0x02; // reset $0200
         rom[0x1FE]=0x00;rom[0x1FF]=0x03; // IRQ vector $0300
         {std::ofstream f(dir/"testbios.img",std::ios::binary);f.write(reinterpret_cast<const char*>(rom.data()),rom.size());}
-        Machine m;assert(m.loadBios(dir/"testbios.img").ok);auto& b=m.debugBus();
+        Machine m;m.debugEnableWaitStop(true);assert(m.loadBios(dir/"testbios.img").ok);auto& b=m.debugBus();
         b.pokeRam(0x0200,0x58); // CLI
         b.pokeRam(0x0201,0xCB); // WAI
         b.pokeRam(0x0202,0xEA); // NOP (not executed before IRQ)

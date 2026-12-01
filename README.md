@@ -5,119 +5,107 @@
 
   **An experimental Atari Lynx emulator for Ubuntu Linux**
 
-  *HodgkinsStudios · v0.1 developer preview*
+  *HodgkinsStudios · v0.2 developer preview*
 
   ![C++17](https://img.shields.io/badge/C%2B%2B-17-00599C?logo=cplusplus)
   ![Platform](https://img.shields.io/badge/Platform-Ubuntu%20Linux-E95420?logo=ubuntu)
   ![Build](https://img.shields.io/badge/Build-CMake-064F8C?logo=cmake)
-  ![Release](https://img.shields.io/badge/Release-v0.1%20Experimental-7845BC)
+  ![Release](https://img.shields.io/badge/Release-v0.2%20Experimental-7845BC)
 </div>
 
 ---
 
-CipherLynx is a C++17 **work-in-progress emulator** for Atari's Lynx handheld console. It contains an independent shared-library core, a GTK3/SDL2 desktop frontend, a public C ABI, and automated subsystem tests. The project is being developed with a focus on hardware understanding and increasingly accurate emulation—not game-specific workarounds.
+CipherLynx is a C++17 emulator for the Atari Lynx handheld console, developed by HodgkinsStudios with an emphasis on hardware-level accuracy rather than game-specific workarounds. It includes a standalone shared-library core and GTK3/SDL2 desktop frontend.
 
 > [!IMPORTANT]
-> **v0.1 is an experimental developer preview, not a compatibility-certified emulator.** Commercial games are **not yet certified fully playable**; timing, graphics, audio and peripheral accuracy are incomplete. Passing the internal tests does not establish full Lynx hardware compatibility. Native GUI build and interactive testing remain to be completed on a suitable Ubuntu desktop.
+> **v0.2 is an experimental developer preview.** Startup compatibility does not certify complete gameplay or cycle-exact emulation. Native desktop validation and independent physical hardware timing tests remain outstanding.
 
 ## Overview
 
 | | |
 |---|---|
-| **Language** | C++17 core and native desktop application |
-| **Platform** | Ubuntu Linux; CMake and Code::Blocks projects |
-| **Core library** | `libCipherLynxCore.so.1` (public C ABI version 1, 34 exported `cl_*` functions) |
-| **Desktop frontend** | GTK3 interface with SDL2 audio and controller input |
-| **Display** | 160 × 102 ARGB output |
-| **Development tests** | 30 internal CTest regressions passed in Release and Debug+UBSan during v0.1 preparation |
-| **Release classification** | Experimental source/developer preview |
+| **Language** | C++17 |
+| **Platform** | Ubuntu Linux · CMake and Code::Blocks |
+| **Core library** | `libCipherLynxCore.so.1` · C ABI v1, 38 public functions |
+| **Frontend** | GTK3 · SDL2 stereo audio and controller input |
+| **Display** | Native 160 × 102 ARGB framebuffer |
+| **Hardware models** | Lynx I and II selection through the core API; Lynx II default |
+| **BIOS** | Genuine user-supplied 512-byte firmware for ordinary cartridges; optional for BS93 executables |
 
-## What is implemented so far?
+## What's new in v0.2?
 
-- Partial 65SC02 CPU interpreter, interrupts, RAM mapping and BIOS/cartridge startup.
-- Partial Mikey timer/IRQ scheduling, four-channel audio, framebuffer scanout and UART transmit handling.
-- Partial Suzy math, sprite/collision operations and staged DMA.
-- Native file pickers, input configuration, keyboard/controller polling, and SDL2 audio output paths.
-- Raw cartridge support for `.lnx`, `.lyx`, `.rom`, `.bin`, `.o` and validated single-game ZIP archives (Store or Deflate).
-- A standalone core SDK for programs using the stable C ABI.
+- More accurate CPU instruction and interrupt timing, RAM overlays, timer and Suzy handshakes.
+- Improved sprite scaling, collisions, palette loading and arithmetic; timed LCD raster events.
+- Four-channel stereo audio, local ComLynx UART receive/transmit and turbo mode.
+- AUDIN cartridge banking, persistent Microwire EEPROM saves and BS93 executable loading with or without BIOS.
+- General Timer 6 correction that resolves a serial timeout observed in T-Tris.
+- 68 automated regression cases, including 40 hardware-reference sprite CRC workloads checked in both renderer paths.
 
-These are **implemented portions of subsystems**, not guarantees of cycle-exact operation or game compatibility. The detailed [completeness and accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) explains each subsystem's limitations and outstanding priorities.
+See the [changelog](CHANGELOG.md) and [hardware implementation](docs/HARDWARE.md) for details and remaining limitations.
+
+## ROM compatibility
+
+| Test | v0.2 result |
+|---|---:|
+| Original BIOS | **119/119 PASS** |
+| Alternate BIOS | **119/119 PASS** |
+| No BIOS (BS93 only) | **3/3 PASS** |
+| No BIOS (ordinary cartridges) | 116 expected BIOS-required rejections |
+| Release / Debug+UBSan regressions | **68/68 each** |
+
+Results are for bounded startup or equivalent milestones, not certified full gameplay.
+
+The [complete compatibility chart](docs/COMPATIBILITY.md) lists every tested ROM image, including alternate dumps, prototypes and demos, with separate original BIOS, alternate BIOS and no-BIOS results. No game or BIOS binaries are included.
 
 ## Quick start — Ubuntu
 
-Install the development dependencies:
-
 ```bash
 sudo apt update
-sudo apt install build-essential cmake pkg-config zlib1g-dev libgtk-3-dev libsdl2-dev
-```
-
-Build **only the desktop emulator and its shared core**:
-
-```bash
+sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libgtk-3-dev libsdl2-dev
 ./build_emulator.sh
 ./build/emulator/CipherLynx
 ```
 
-This script deliberately excludes test programs and diagnostic utilities. It stops with a clear error if the GTK3/SDL2 headers are unavailable, rather than silently shipping a core-only binary as the complete app.
-
-For a developer build with the full regression suite:
-
-```bash
-./build_all.sh
-```
-
-For a core-only library build, Code::Blocks guidance, sanitizer commands, and optional local installation, consult [Building CipherLynx](docs/BUILDING.md).
+The emulator-only build requires GTK3 and SDL2. For the full developer build, use `./build_all.sh` (includes regression tests and diagnostic tools). See [build instructions](docs/BUILDING.md) for the standalone core, Code::Blocks, sanitizer builds and desktop installation.
 
 ## Using the emulator
 
-Supply **your own legitimately obtained** 512-byte Atari Lynx boot ROM using **File → Load Lynx BIOS**. Then use **File → Load Atari Lynx ROM** to choose a cartridge. ZIP files must contain exactly one recognized ROM; encrypted, ZIP64 and split archives are unsupported. No BIOS, cartridges or commercial game content is distributed with CipherLynx.
+- **File → Load Lynx BIOS:** select your own legitimately obtained 512-byte boot ROM.
+- **File → Load Atari Lynx ROM:** open a supported `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll` or single-ROM ZIP archive. Valid BS93 RAM executables may launch directly without firmware. Ordinary cartridges require real BIOS; there is no HLE replacement.
+- **Config → Input:** configure keyboard and gamepad bindings. Desktop input/hotplug and sound remain to be validated interactively.
 
-The **Config → Input** window allows binding keyboard and gamepad controls; controller hotplug and audio behavior require further live desktop validation. The core's framebuffer-ready indication is provisional and should not be interpreted as verified gameplay.
-
-## Test results and known limitations
-
-- **30/30** Release CTest regressions passed after the v0.1 GitHub preparation.
-- **30/30** Debug+UBSan CTest regressions passed after the v0.1 GitHub preparation.
-- The public C ABI v1 retains **34 exported functions**.
-- Full desktop runtime validation and hardware-accurate playability testing are **still pending**.
-- Known gaps include CPU/bus wait states, Suzy source FIFO/per-pixel timing, LCD arbitration, more faithful audio output and ComLynx receive/link functionality.
-
-The historical **54–56%** figure in the [audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) is a subjective estimate of implementation breadth. It is **not** a compatibility, performance, test-coverage or accuracy percentage.
+ZIP supports Store and Deflate; encrypted, ZIP64, split archives and archives with multiple recognized ROMs are rejected.
 
 ## Documentation
 
 | Guide | Contents |
 |---|---|
-| [Build and installation](docs/BUILDING.md) | Dependencies, emulator-only vs developer build, SDK and sanitizers |
-| [Architecture](docs/ARCHITECTURE.md) | Core/frontend boundaries, hardware modules and directory layout |
-| [Core C ABI](docs/CORE_API.md) | Stable library interface, API groups and integration notes |
-| [Accuracy audit](docs/SYSTEM_COMPLETENESS_ACCURACY_AUDIT.md) | System-by-system engineering assessment and known gaps |
-| [Testing](docs/TESTING.md) | Regressions, UBSan and manual desktop validation |
-| [v0.1 release notes](docs/RELEASE_NOTES_v0.1.md) | Scope, changes and limitations for the experimental preview |
-| [Hardware references](docs/HARDWARE_REFERENCES.md) | Relevant publicly available technical references |
-| [Release checklist](docs/RELEASE_CHECKLIST.md) | Outstanding publication/packaging checks |
+| [Compatibility](docs/COMPATIBILITY.md) | Full per-image BIOS matrix and testing scope |
+| [Building](docs/BUILDING.md) | Dependencies, desktop/core builds, sanitizers and install |
+| [Architecture](docs/ARCHITECTURE.md) | Core/frontend design and source layout |
+| [Core C ABI](docs/CORE_API.md) | SDK, model selection and stereo integration |
+| [Hardware](docs/HARDWARE.md) | Implemented subsystems, limitations and references |
+| [Testing](docs/TESTING.md) | Regression and reproducible compatibility commands |
+| [Release](docs/RELEASE.md) | v0.2 release scope and outstanding checks |
+| [Changelog](CHANGELOG.md) | Release history |
 
-## Building blocks
+## Source layout
 
 ```text
 CipherLynx/
-├── assets/               # Logo and desktop icon
-├── include/cipherlynx/   # Public C API header
-├── src/core/             # C++17 CPU, Mikey, Suzy, memory, cartridge, ABI
-├── src/frontend/         # GTK3/SDL2 desktop frontend
-├── tests/                # Regression sources and manual test checklist
-├── tools/                # Optional developer diagnostic source
-├── docs/                 # Public-facing technical documentation
-├── packaging/            # Desktop integration and Linux export map
-├── build_emulator.sh     # Production targets only
-└── build_all.sh          # Developer tools and tests
+├── assets/              # Original logo and desktop icon
+├── include/cipherlynx/  # Public C API
+├── src/core/            # CPU, memory, Mikey, Suzy, cartridge and ABI
+├── src/frontend/        # GTK3/SDL2 application
+├── tests/               # Active regression suite and desktop checklist
+├── tools/               # Optional diagnostic sources
+├── docs/                # Consolidated documentation
+├── packaging/           # Linux desktop integration and export map
+└── build_*.sh           # Emulator and developer build entry points
 ```
 
 ## Contributions and responsible testing
 
-Technical bug reports and diagnostic cases are welcome; see [CONTRIBUTING.md](CONTRIBUTING.md). Do **not** attach copyrighted ROMs, BIOS files, user credentials or private game captures. Share reproduction steps, test logs, expected vs. actual behavior, and freely redistributable test programs instead.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Provide reproducible logs, expected versus observed behavior, and redistributable synthetic test programs. Do not attach commercial ROMs, BIOS files, private saves or credentials.
 
-**Project notice:** This is an independent, unofficial emulator and is not affiliated with or endorsed by Atari. Atari and Lynx are trademarks of their respective owners. The supplied artwork is project branding, not evidence of hardware compatibility.
-
-**Licensing:** A public redistribution/open-source license has **not yet been selected**. Until the project owner adds one, do not assume a permission to redistribute or modify the source. This is tracked in the [release checklist](docs/RELEASE_CHECKLIST.md).
+CipherLynx is an independent, unofficial emulator, not affiliated with or endorsed by Atari. Atari and Lynx are trademarks of their respective owners. A public redistribution license has not yet been selected by the maintainer.

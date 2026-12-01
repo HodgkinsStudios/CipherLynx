@@ -81,7 +81,7 @@ int main(){
         m.reset();reg16(b,0xFC08,video);reg16(b,0xFC0A,collision);reg16(b,0xFC24,0x30);
         scb(b,0x3000,0,0x3500,4,6,4,2,5);
         b.pokeRam(0x3000,0xE4); // HFLIP + 4bpp normal
-        b.pokeRam(0x3501,0x56); // two pens: x4=5, x3=6
+        b.pokeRam(0x3500,3);b.pokeRam(0x3501,0x56);b.pokeRam(0x3502,0);b.pokeRam(0x3503,0); // two pens plus padding
         reg16(b,0xFC10,0x3000);r=m.debugRenderSprites();
         assert(r.supported && nib(b,video,4,6)==5 && nib(b,video,3,6)==6);
         m.reset();reg16(b,0xFC08,video);reg16(b,0xFC0A,collision);reg16(b,0xFC24,0x30);

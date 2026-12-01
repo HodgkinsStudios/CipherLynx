@@ -38,7 +38,7 @@ bool supportedRomName(const std::string& name) {
     const auto dot=basename.rfind('.');
     if (dot==std::string::npos) return false;
     const auto ext=lower(basename.substr(dot));
-    return ext==".lnx" || ext==".lyx" || ext==".rom" || ext==".bin" || ext==".o";
+    return ext==".lnx" || ext==".lyx" || ext==".rom" || ext==".bin" || ext==".o" || ext==".bll";
 }
 struct Entry {
     std::string name;
@@ -99,7 +99,7 @@ Result parseZip(const std::vector<uint8_t>& archive,
     if (pos!=static_cast<std::size_t>(dirOffset)+dirSize)
         return Result::failure("ZIP directory size does not match its entries.");
     if (!matches)
-        return Result::failure("ZIP contains no supported Lynx cartridge (.lnx, .lyx, .rom, .bin, .o).");
+        return Result::failure("ZIP contains no supported Lynx cartridge (.lnx, .lyx, .rom, .bin, .o, .bll).");
     if (chosen.flags&0x0001u)
         return Result::failure("Encrypted ZIP entries cannot be loaded.");
     if (chosen.method!=0 && chosen.method!=8)

@@ -41,6 +41,11 @@ CL_API cl_status cl_install_bios(const char* source,char* error,size_t capacity)
 CL_API cl_status cl_persisted_bios_path(char* path,size_t capacity);
 CL_API cl_status cl_input_config_path(char* path,size_t capacity);
 CL_API void cl_machine_reset(cl_machine*);
+/* Model changes reset the machine while preserving BIOS and cartridge.
+   Same-model requests are no-ops. Default is Lynx II. */
+typedef enum cl_model {CL_MODEL_LYNX_I=1, CL_MODEL_LYNX_II=2} cl_model;
+CL_API cl_status cl_machine_set_model(cl_machine*,cl_model);
+CL_API cl_status cl_machine_get_model(const cl_machine*,cl_model*);
 CL_API int cl_machine_has_bios(const cl_machine*);
 CL_API int cl_machine_has_cartridge(const cl_machine*);
 CL_API void cl_machine_set_paused(cl_machine*,int);
@@ -101,6 +106,11 @@ CL_API cl_status cl_machine_debug_sprite_dma_status(const cl_machine*,cl_sprite_
 #define CL_AUDIO_RATE 48000u
 CL_API size_t cl_machine_audio_available(const cl_machine*);
 CL_API size_t cl_machine_audio_read(cl_machine*,int16_t* destination,size_t capacity);
+/* Additive ABI-v1 stereo output: capacity and result are stereo frames,
+   destination must hold 2*capacity int16_t values in L,R order. Independent
+   of the legacy mono queue; either or both can be consumed. Bounded to 48000 frames. */
+CL_API size_t cl_machine_audio_stereo_available(const cl_machine*);
+CL_API size_t cl_machine_audio_stereo_read(cl_machine*,int16_t* destination,size_t frame_capacity);
 CL_API uint64_t cl_machine_debug_vblank_count(const cl_machine*);
 /* Hardware time progression without CPU execution, for testing math and timers. */
 CL_API void cl_machine_debug_advance_cycles(cl_machine*,uint32_t cpu_cycles);

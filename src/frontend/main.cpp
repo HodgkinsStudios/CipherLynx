@@ -84,6 +84,8 @@ std::string Frontend::fileDialog(const char* title,const char* filterName,const 
         gtk_file_filter_add_pattern(filter,"*.BIN");
         gtk_file_filter_add_pattern(filter,"*.o");
         gtk_file_filter_add_pattern(filter,"*.O");
+        gtk_file_filter_add_pattern(filter,"*.bll");
+        gtk_file_filter_add_pattern(filter,"*.BLL");
         gtk_file_filter_add_pattern(filter,"*.zip");
         gtk_file_filter_add_pattern(filter,"*.ZIP");
     }
@@ -106,31 +108,23 @@ void Frontend::chooseBios() {
     refreshStatus();
 }
 void Frontend::chooseRom() {
-    // Deliberately block attempting cartridge startup without BIOS.
-    if (!machine_.biosLoaded()) {
-        showError("Lynx BIOS required", "Load the 512-byte Atari Lynx boot ROM first using File > Load Lynx BIOS.");
-        return;
-    }
-    const auto file=fileDialog("Load Atari Lynx ROM","Atari Lynx cartridges (*.lnx, *.lyx, *.rom, *.bin, *.o, *.zip)","*.lnx");
+    const auto file=fileDialog("Load Atari Lynx ROM","Atari Lynx cartridges (*.lnx, *.lyx, *.rom, *.bin, *.o, *.bll, *.zip)","*.lnx");
     if (file.empty()) return;
     auto result=machine_.loadCartridge(file);
     if (!result.ok) showError("Unable to load cartridge",result.message);
     refreshStatus();
 }
 void Frontend::reset() {
-    if (machine_.cartridgeLoaded() && !machine_.biosLoaded()) {
-        showError("Lynx BIOS required","A boot ROM is required before resetting an active cartridge."); return;
-    }
     machine_.reset(); pressedKeys_.fill(false); refreshStatus(); gtk_widget_queue_draw(canvas_);
 }
 void Frontend::refreshStatus() {
-    std::string label=machine_.biosLoaded()?"BIOS: installed":"BIOS: missing";
+    std::string label=machine_.biosLoaded()?"BIOS: installed":machine_.cartridgeLoaded()?"BIOS: not loaded (RAM executable)":"BIOS: missing";
     label += "    |    ";
     label += machine_.cartridgeLoaded() ? "Cartridge: loaded" : "Cartridge: none";
     label += "    |    Input: ";
     label += controller_ ? "Gamepad" : "Keyboard";
     if (machine_.paused()) label += "    |    Paused";
-    if (machine_.cartridgeLoaded()) label += "    |    Experimental emulation (CP08)";
+    if (machine_.cartridgeLoaded()) label += "    |    Experimental emulation";
     gtk_label_set_text(GTK_LABEL(status_),label.c_str());
 }
 void Frontend::openController(int index) {
@@ -175,17 +169,17 @@ void Frontend::tick() {
     if (inputWindow_) machine_.input().clear();
     else applied_.updateCoreInput(machine_.input(),pressedKeys_,controller_);
     machine_.syncInput();
-    if(machine_.biosLoaded() && machine_.cartridgeLoaded() && !machine_.paused()){
+    if(machine_.cartridgeLoaded() && !machine_.paused()){
         if(machine_.frame() && machine_.copyFrame(displayPixels_))
             gtk_widget_queue_draw(canvas_);
-        // SDL queued mono audio is a provisional path, not analog accuracy.
+        // SDL queued stereo audio is a provisional path, not analog accuracy.
         // Keep at most ~200ms buffered and discard stale queued audio if late.
         if(audioDevice_){
-            std::array<int16_t,2048> pcm{};
-            auto count=machine_.readAudio(pcm.data(),pcm.size());
-            if(SDL_GetQueuedAudioSize(audioDevice_)>CL_AUDIO_RATE*sizeof(int16_t)/5)
+            std::array<int16_t,4096> pcm{};
+            auto count=machine_.readStereo(pcm.data(),pcm.size()/2);
+            if(SDL_GetQueuedAudioSize(audioDevice_)>CL_AUDIO_RATE*2*sizeof(int16_t)/5)
                 SDL_ClearQueuedAudio(audioDevice_);
-            if(count)SDL_QueueAudio(audioDevice_,pcm.data(),static_cast<Uint32>(count*sizeof(int16_t)));
+            if(count)SDL_QueueAudio(audioDevice_,pcm.data(),static_cast<Uint32>(count*2*sizeof(int16_t)));
         }
     } else if(audioDevice_) SDL_ClearQueuedAudio(audioDevice_);
 }
@@ -349,7 +343,7 @@ gboolean Frontend::onDraw(GtkWidget* widget,cairo_t* cr,gpointer ptr) {
     auto* self=static_cast<Frontend*>(ptr);
     GtkAllocation size;gtk_widget_get_allocation(widget,&size);
     cairo_set_source_rgb(cr,0,0,0);cairo_paint(cr);
-    if(!self->machine_.cartridgeLoaded() || !self->machine_.biosLoaded())return FALSE;
+    if(!self->machine_.cartridgeLoaded())return FALSE;
     constexpr double w=CL_SCREEN_WIDTH,h=CL_SCREEN_HEIGHT;
     const double scale=std::min(size.width/w,size.height/h);
     if(scale<=0)return FALSE;
@@ -371,7 +365,7 @@ int Frontend::run(int argc,char** argv) {
     } else std::cerr<<"SDL gamepad subsystem unavailable: "<<SDL_GetError()<<" (keyboard works).\n";
     if(SDL_InitSubSystem(SDL_INIT_AUDIO)==0){
         SDL_AudioSpec wanted{};wanted.freq=CL_AUDIO_RATE;wanted.format=AUDIO_S16SYS;
-        wanted.channels=1;wanted.samples=1024;
+        wanted.channels=2;wanted.samples=1024;
         audioDevice_=SDL_OpenAudioDevice(nullptr,0,&wanted,nullptr,0);
         if(audioDevice_)SDL_PauseAudioDevice(audioDevice_,0);
         else std::cerr<<"SDL output audio unavailable: "<<SDL_GetError()<<"\n";
@@ -384,7 +378,7 @@ int Frontend::run(int argc,char** argv) {
     }
     main_=gtk_window_new(GTK_WINDOW_TOPLEVEL);
     gtk_window_set_icon_name(GTK_WINDOW(main_),"io.hodgkinsstudios.CipherLynx");
-    gtk_window_set_title(GTK_WINDOW(main_),"CipherLynx v0.1 — Atari Lynx Emulator");
+    gtk_window_set_title(GTK_WINDOW(main_),"CipherLynx v0.2 — Atari Lynx Emulator");
     gtk_window_set_default_size(GTK_WINDOW(main_),960,680);
     g_signal_connect(main_,"destroy",G_CALLBACK(+[](GtkWidget*,gpointer){gtk_main_quit();}),nullptr);
     g_signal_connect(main_,"key-press-event",G_CALLBACK(onKeyPress),this);

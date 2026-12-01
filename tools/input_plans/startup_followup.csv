@@ -1,0 +1,11 @@
+# emulated milliseconds, button, held
+12000,A,1
+12200,A,0
+18000,A,1
+18200,A,0
+22000,Option1,1
+22200,Option1,0
+26000,A,1
+26200,A,0
+30000,Right,1
+30400,Right,0

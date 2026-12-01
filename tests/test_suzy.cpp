@@ -25,7 +25,7 @@ int main(){
     try{
         std::vector<uint8_t> bios(512,0xEA);bios[0x1FC]=0x00;bios[0x1FD]=0x02;
         {std::ofstream f(dir/"bios.img",std::ios::binary);f.write(reinterpret_cast<const char*>(bios.data()),512);}
-        Machine m;assert(m.loadBios(dir/"bios.img").ok);
+        Machine m;m.debugEnableWaitStop(true);assert(m.loadBios(dir/"bios.img").ok);
         auto& b=m.debugBus();
         // Verify register pair high-byte clearing and deferred unsigned multiply.
         b.write(0xFC53,0xAA);b.write(0xFC52,0x34);
@@ -47,9 +47,9 @@ int main(){
         // Accumulate across operations; arithmetic is modulo 2^32.
         b.write(0xFC92,0x40);
         for(unsigned i=0;i<4;++i)b.write(static_cast<uint16_t>(0xFC6C+i),0);
-        put16(b,0xFC52,3);put16(b,0xFC54,4);m.debugAdvanceCycles(11);
+        put16(b,0xFC52,3);put16(b,0xFC54,4);m.debugAdvanceCycles(14);
         assert(dword(b,0xFC6C)==12);
-        put16(b,0xFC54,5);m.debugAdvanceCycles(11);
+        put16(b,0xFC54,5);m.debugAdvanceCycles(14);
         assert(dword(b,0xFC6C)==27);
         // Divide: dividend from $FC60..63, divisor $FC56..57, write $FC63.
         b.write(0xFC92,0);
@@ -111,6 +111,7 @@ int main(){
         assert(packed.supported && packed.sprites==1 && packed.pixels==4);
         assert(b.peekRam(0x4000)==0x22 && b.peekRam(0x4001)==0x22);
         // Malformed linked SCBs cannot hang us; report failure.
+        put16(b,0xFC10,0x3000); // SCBNEXT is consumed by the preceding DMA run.
         poke16(b,0x3003,0x3000);
         auto invalid=m.debugRenderSprites();assert(!invalid.supported);
         fs::remove_all(dir);

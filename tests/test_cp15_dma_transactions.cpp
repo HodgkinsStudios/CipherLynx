@@ -21,7 +21,7 @@ static void setup(Machine& m,unsigned type=4){
     for(unsigned j=0;j<8;++j)b.pokeRam(uint16_t(0x300F+j),uint8_t((j*2<<4)|(j*2+1)));
     b.pokeRam(0x3300,2);b.pokeRam(0x3301,0x50);b.pokeRam(0x3302,0);
     b.pokeRam(0x4000,0x21);b.pokeRam(0x5000,0x41);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
 }
 int main(){
     const auto dir=fs::temp_directory_path()/("cipherlynx_cp15_tx_"+std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));

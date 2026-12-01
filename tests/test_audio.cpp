@@ -43,7 +43,7 @@ int main(){
     audio.write(0x24,0);audio.write(0x26,0);
     audio.write(0x25,0x38); // integrate, count+reload
     audio.advanceCpuCycles(4);
-    assert(audio.read(0x22)==252); // physical DAC integrator clips at 0..255
+    assert(audio.read(0x22)==127); // measured signed integrator rail
     // Timer 2 linked to Timer 0 should create vertical blank event / IRQ.
     audio.reset();audio.write(0,0);audio.write(2,0);audio.write(1,0x18);
     audio.write(8,0);audio.write(10,1);audio.write(9,0x9F);

@@ -24,8 +24,8 @@ int main(){
     m16(b,0x3007,0);m16(b,0x3009,0);
     m16(b,0x300B,0x0100);m16(b,0x300D,0x0100);
     for(unsigned i=0;i<8;++i)b.pokeRam(0x300F+i,static_cast<uint8_t>((i*2<<4)|(i*2+1)));
-    b.pokeRam(0x3200,2);b.pokeRam(0x3201,0x12);b.pokeRam(0x3202,0);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.pokeRam(0x3200,3);b.pokeRam(0x3201,0x12);b.pokeRam(0x3202,0);b.pokeRam(0x3203,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
     m.debugAdvanceCycles(1);
     assert(m.debugDmaStatus().active && b.peekRam(0x4000)==0);
     bool intermediate=false,completed=false;
@@ -45,8 +45,8 @@ int main(){
     m16(b,0x3003,0);m16(b,0x3005,0x3200);m16(b,0x3007,0);m16(b,0x3009,0);
     m16(b,0x300B,0x0100);m16(b,0x300D,0x0100);
     for(unsigned i=0;i<8;++i)b.pokeRam(0x300F+i,static_cast<uint8_t>((i*2<<4)|(i*2+1)));
-    b.pokeRam(0x3200,2);b.pokeRam(0x3201,0x12);b.pokeRam(0x3202,0);
-    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD91,0);
+    b.pokeRam(0x3200,3);b.pokeRam(0x3201,0x12);b.pokeRam(0x3202,0);b.pokeRam(0x3203,0);
+    b.write(0xFC90,1);b.write(0xFC91,1);b.write(0xFD90,0);b.write(0xFD91,0);
     m.debugAdvanceCycles(1);m.reset();m.debugAdvanceCycles(5000);
     assert(b.peekRam(0x4000)==0 && m.debugDmaStatus().completed==0);
     fs::remove_all(dir);

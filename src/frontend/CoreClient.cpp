@@ -27,6 +27,9 @@ bool Machine::copyFrame(std::array<uint32_t,CL_SCREEN_WIDTH*CL_SCREEN_HEIGHT>& o
 std::size_t Machine::readAudio(int16_t* output,std::size_t samples){
     return cl_machine_audio_read(handle_,output,samples);
 }
+std::size_t Machine::readStereo(int16_t* output,std::size_t frames){
+    return cl_machine_audio_stereo_read(handle_,output,frames);
+}
 void Machine::syncInput(){for(unsigned i=0;i<kButtonCount;++i)cl_machine_set_button(handle_,i,input_.held[i]);}
 std::filesystem::path persistedBootRomPath(){char p[4096]={};return cl_persisted_bios_path(p,sizeof(p))==CL_OK?p:std::string{};}
 std::filesystem::path inputConfigPath(){char p[4096]={};return cl_input_config_path(p,sizeof(p))==CL_OK?p:std::string{};}
