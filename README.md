@@ -30,14 +30,14 @@ CipherLynx is a C++17 emulator for the Atari Lynx handheld console, developed by
 | **Frontend** | GTK3 · SDL2 stereo audio and controller input |
 | **Display** | Native 160 × 102 ARGB framebuffer |
 | **Hardware models** | Lynx I and II selection through the core API; Lynx II default |
-| **BIOS** | Genuine user-supplied 512-byte firmware for ordinary cartridges; optional for BS93 executables |
+| **BIOS** | Genuine user-supplied 512-byte firmware required for normal cartridge use |
 
 ## What's new in v0.2?
 
 - More accurate CPU instruction and interrupt timing, RAM overlays, timer and Suzy handshakes.
 - Improved sprite scaling, collisions, palette loading and arithmetic; timed LCD raster events.
 - Four-channel stereo audio, local ComLynx UART receive/transmit and turbo mode.
-- AUDIN cartridge banking, persistent Microwire EEPROM saves and BS93 executable loading with or without BIOS.
+- AUDIN cartridge banking, persistent Microwire EEPROM saves and BS93 development executable support.
 - General Timer 6 correction that resolves a serial timeout observed in T-Tris.
 - 68 automated regression cases, including 40 hardware-reference sprite CRC workloads checked in both renderer paths.
 
@@ -49,13 +49,11 @@ See the [changelog](CHANGELOG.md) and [hardware implementation](docs/HARDWARE.md
 |---|---:|
 | Original BIOS | **119/119 PASS** |
 | Alternate BIOS | **119/119 PASS** |
-| No BIOS (BS93 only) | **3/3 PASS** |
-| No BIOS (ordinary cartridges) | 116 expected BIOS-required rejections |
 | Release / Debug+UBSan regressions | **68/68 each** |
 
 Results are for bounded startup or equivalent milestones, not certified full gameplay.
 
-The [complete compatibility chart](docs/COMPATIBILITY.md) lists every tested ROM image, including alternate dumps, prototypes and demos, with separate original BIOS, alternate BIOS and no-BIOS results. No game or BIOS binaries are included.
+The [complete compatibility chart](docs/COMPATIBILITY.md) lists every tested ROM image, including alternate dumps, prototypes and demos, with full SHA-256 hashes and separate original BIOS and alternate BIOS results. No game or BIOS binaries are included.
 
 ## Quick start — Ubuntu
 
@@ -71,7 +69,7 @@ The emulator-only build requires GTK3 and SDL2. For the full developer build, us
 ## Using the emulator
 
 - **File → Load Lynx BIOS:** select your own legitimately obtained 512-byte boot ROM.
-- **File → Load Atari Lynx ROM:** open a supported `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll` or single-ROM ZIP archive. Valid BS93 RAM executables may launch directly without firmware. Ordinary cartridges require real BIOS; there is no HLE replacement.
+- **File → Load Atari Lynx ROM:** open a supported `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll` or single-ROM ZIP archive. Load the genuine BIOS first for normal cartridge use; there is no HLE replacement. See the [core API](docs/CORE_API.md) for BS93 development executable support.
 - **Config → Input:** configure keyboard and gamepad bindings. Desktop input/hotplug and sound remain to be validated interactively.
 
 ZIP supports Store and Deflate; encrypted, ZIP64, split archives and archives with multiple recognized ROMs are rejected.
