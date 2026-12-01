@@ -24,7 +24,7 @@ python3 tools/bios_compatibility_sweep.py \
   --capture-ticks 32000000,80000000,160000000,320000000
 ```
 
-The runner starts a fresh machine for every ROM/mode, isolates EEPROM state, captures frames at 2/5/10/20 emulated seconds, records checksums and cumulative stereo statistics, and also tests no BIOS. Valid BS93 may execute; ordinary LNX must reject with BIOS-required. A completed time budget alone is not a title-screen pass: review snapshots or compare against previously visually verified frames. Increase the budget for slow startup, use `--include` to select names, and `--input-plan` for sorted `time_ms,button,0-or-1` rows. Example: `12000,A,1` followed by `12200,A,0`. Keep commercial ROMs, BIOS, captures, audio and private saves outside the repository.
+The runner starts a fresh machine for every ROM/mode, isolates EEPROM state, captures frames at 2/5/10/20 emulated seconds, records checksums and cumulative stereo statistics, and includes additional developer-only checks. The public compatibility chart reports only the original and alternate BIOS results; firmware-free development executable checks are separate from that chart. A completed time budget alone is not a title-screen pass: review snapshots or compare against previously visually verified frames. Increase the budget for slow startup, use `--include` to select names, and `--input-plan` for sorted `time_ms,button,0-or-1` rows. Example: `12000,A,1` followed by `12200,A,0`. Keep commercial ROMs, BIOS, captures, audio and private saves outside the repository.
 
 ## Native frontend validation
 
