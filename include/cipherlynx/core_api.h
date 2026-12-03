@@ -126,6 +126,20 @@ typedef struct cl_budget_report {
 CL_API cl_status cl_machine_debug_run_budget(cl_machine*,uint32_t nominal_cycles,cl_budget_report*);
 
 
+/* v0.3 additive state API. State includes volatile hardware and EEPROM cells,
+   but no media or host paths. Load requires matching BIOS, cartridge and model.
+   Invalid input is rejected without changing the running machine. */
+CL_API size_t cl_machine_state_size(cl_machine*);
+CL_API size_t cl_machine_save_state(cl_machine*,void* destination,size_t capacity);
+CL_API cl_status cl_machine_load_state(cl_machine*,const void* source,size_t size,char* error,size_t capacity);
+/* Host presentation controls, independent of emulated hardware registers. */
+CL_API void cl_machine_set_output_mask(cl_machine*,uint8_t mask);
+CL_API uint8_t cl_machine_get_output_mask(const cl_machine*);
+CL_API int cl_machine_has_eeprom(const cl_machine*);
+CL_API unsigned cl_machine_cartridge_rotation(const cl_machine*);
+/* Explicit physical RAM write, no device or cartridge bus side effects. */
+CL_API void cl_machine_poke_ram(cl_machine*,uint16_t address,uint8_t value);
+
 #ifdef __cplusplus
 }
 #endif

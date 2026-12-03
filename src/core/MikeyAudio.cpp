@@ -79,7 +79,7 @@ void Mikey::pushAudioSample(){
     // Lynx II routes and attenuates each ear separately. Preserve the ABI-v1
     // legacy mono filter/output exactly, and provide a separate stereo queue.
     // Lynx I has no stereo routing; both ears receive the same DAC sum.
-    int32_t left=0,right=0;
+    int32_t left=0,right=0,hostLeft=0,hostRight=0;
     const uint8_t routing=stereoHardware?registers[0x50]:0;
     const uint8_t attenEnable=stereoHardware?registers[0x44]:0;
     for(unsigned channel=0;channel<4;++channel){
@@ -87,8 +87,8 @@ void Mikey::pushAudioSample(){
         const uint8_t atten=registers[0x40+channel];
         const int leftGain=(attenEnable&(0x10u<<channel)) ? (atten>>4) : 15;
         const int rightGain=(attenEnable&(1u<<channel)) ? (atten&15) : 15;
-        if(!(routing&(0x10u<<channel)))left+=dac*leftGain;
-        if(!(routing&(1u<<channel)))right+=dac*rightGain;
+        if(!(routing&(0x10u<<channel))){left+=dac*leftGain;if(outputMask&(1u<<channel))hostLeft+=dac*leftGain;}
+        if(!(routing&(1u<<channel))){right+=dac*rightGain;if(outputMask&(1u<<channel))hostRight+=dac*rightGain;}
     }
     const int32_t sum=(left+right)/30;
     const auto raw=std::clamp(sum*64,-32768,32767);
@@ -103,7 +103,7 @@ void Mikey::pushAudioSample(){
     if(pcm.size()>=kMaxAudioSamples)pcm.pop_front();
     pcm.push_back(sample);
     std::array<int16_t,2> frame{};
-    const std::array<int32_t,2> ears{left,right};
+    const std::array<int32_t,2> ears{hostLeft,hostRight};
     for(unsigned ear=0;ear<2;++ear){
         const auto target=int64_t(std::clamp((ears[ear]*64)/15,-32768,32767))*65536;
         auto& filter=stereoFilterQ16[ear];

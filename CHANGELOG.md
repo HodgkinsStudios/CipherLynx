@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.3.0 — UI / Frontend update (2026-12-02)
+
+- Gamepad direction correction: digital D-pad priority over the analog stick, explicit direction mapping and a persistent gamepad-only inversion option.
+
+- Replaced GTK-based main window with the supplied CipherSMS-style SDL2 desktop, runtime-loaded GTK file chooser and original Lynx branding.
+- Added Lynx hardware and rotation settings, remappable handheld controls, hotplug support, fullscreen modes, host speed, audio controls, save slots, rewind, TAS, PNG/AVI capture and RAM cheats.
+- Added versioned state serialization and eight additive ABI v1 functions; preserved existing hardware execution and all original APIs.
+- Updated CMake, Code::Blocks, local CI definition, user guide, SDK and release documentation. Preserved the v0.2 compatibility chart and scoped MIT notices.
+- See [frontend port notes](docs/FRONTEND_PORT.md) for deliberate exclusions and verification limits.
+
 ## v0.2.0 — Experimental release candidate (2026-11-30)
 
 ### Emulation

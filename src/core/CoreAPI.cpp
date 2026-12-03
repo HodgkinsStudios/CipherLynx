@@ -18,7 +18,7 @@ cl_status resultToStatus(const cipherlynx::Result& r,char* error,size_t cap) {
 }
 extern "C" {
 uint32_t cl_core_abi_version(void){return CL_CORE_ABI_VERSION;}
-const char* cl_core_version(void){return "0.2.0";}
+const char* cl_core_version(void){return "0.3.0";}
 cl_machine* cl_machine_create(void){try{return new cl_machine{};}catch(...){return nullptr;}}
 void cl_machine_destroy(cl_machine* m){delete m;}
 cl_status cl_machine_load_bios(cl_machine* m,const char* p,char* e,size_t n){
@@ -127,4 +127,13 @@ cl_status cl_machine_debug_run_budget(cl_machine* m,uint32_t budget,cl_budget_re
     return CL_OK;
 }
 
+
+size_t cl_machine_state_size(cl_machine* m){try{return m?m->machine.saveState().size():0;}catch(...){return 0;}}
+size_t cl_machine_save_state(cl_machine* m,void* dest,size_t cap){try{if(!m||!dest)return 0;auto b=m->machine.saveState();if(b.empty()||b.size()>cap)return 0;std::memcpy(dest,b.data(),b.size());return b.size();}catch(...){return 0;}}
+cl_status cl_machine_load_state(cl_machine* m,const void* src,size_t n,char* e,size_t cap){try{if(m&&m->machine.loadState(static_cast<const uint8_t*>(src),n)){copyString("",e,cap);return CL_OK;}}catch(...){}copyString("Invalid state or BIOS/cartridge/model mismatch",e,cap);return CL_ERROR;}
+void cl_machine_set_output_mask(cl_machine* m,uint8_t mask){if(m)m->machine.setOutputMask(mask);}
+uint8_t cl_machine_get_output_mask(const cl_machine* m){return m?m->machine.outputMask():0;}
+int cl_machine_has_eeprom(const cl_machine* m){return m&&m->machine.hasEeprom();}
+unsigned cl_machine_cartridge_rotation(const cl_machine* m){return m?m->machine.rotation():0;}
+void cl_machine_poke_ram(cl_machine* m,uint16_t a,uint8_t v){if(m)m->machine.pokeRam(a,v);}
 }

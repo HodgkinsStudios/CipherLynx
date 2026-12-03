@@ -1,15 +1,12 @@
-# CipherLynx v0.2 — Ubuntu Desktop GUI / Hotplug Smoke Checklist (NOT YET RUN)
+# v0.3 native desktop checklist
 
-Install GTK3 and SDL2 dev packages, build with `./build_emulator.sh` on Ubuntu, then verify:
+On Ubuntu with SDL2 and GTK3 runtime libraries:
 
-- Launch frontend with missing BIOS: black window, File/Config menu, status shows BIOS missing, loading an ordinary LNX/raw cartridge shows a BIOS-required error; loading a valid BS93 RAM executable should run without firmware.
-- Load invalid/non-512-byte BIOS: error and no persistent copy; valid 512-byte BIOS: copied under XDG/HodgkinsStudios/CipherLynx and auto-discovered after restart.
-- Load `.lnx`/`.lyx` and single-ROM Store/Deflate `.zip` after BIOS: parses and shows status; Reset works. Verify valid BS93 direct launch from a clean no-BIOS session, also from ZIP; reset and video/audio/input work. Preserve the working image if a later invalid/BIOS-required load is rejected.
-- Config > Input: changes pause state, keyboard capture, SDL2 button and axis capture, Reset defaults, Save persists, Return applies unsaved and resumes previous pause state.
-- Plug in compatible controller during runtime: status changes to Gamepad; remove during runtime: status changes to Keyboard; controller directions mapped correctly.
-- Run frontend from another working directory and through Code::Blocks: shared `libCipherLynxCore.so.1` found via rpath or correct `LD_LIBRARY_PATH`.
-- `ldd build/emulator/CipherLynx` confirms shared library dependency and no accidental static C++ core linkage.
+- Launch empty, open and cancel BIOS/ROM dialogs; load valid BIOS and normal ROM, reject invalid files; load a BS93 executable without BIOS; load single-ROM ZIP and drag/drop.
+- Verify aspect-preserving fullscreen, stretched fullscreen, ESC cycling, F11, window resizing, automatic/manual rotation and display-relative directions.
+- Test all nine Lynx buttons, keyboard remapping, raw and mapped gamepads, hotplug, unassign/default/save, restart persistence, focus loss and pause while editing settings.
+- Check Lynx I/II switch resets but preserves loaded media, stereo audio, four Mikey output toggles, mute and speed; verify actual speaker and gamepad behavior.
+- Test five slots, mismatch/corruption rejection, rewind, fast-forward, PNG, AVI with stereo PCM, folder selection, timer/toast and TAS recording/playback. Verify disabled rewind/TAS on EEPROM cartridges, safe EEPROM persistence and explicit RAM cheats.
+- Open About; quit using menu/window close, including after native dialog cancellation. Verify no orphan process.
 
-These are **manual verification tasks**. Do not mark them passed without running on a desktop.
-
-- Check real-time video frames, audio playback/noise, resume/pause, menu/input, and clean program exit with a legally owned ROM. Keep private BIOS/ROM/captures outside source/checkpoints.
+Virtual desktop smoke and synthetic tests are separate from physical-device validation; record actual observations before marking native tests passed.

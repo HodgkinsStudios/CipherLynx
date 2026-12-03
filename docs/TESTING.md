@@ -1,4 +1,4 @@
-# Testing CipherLynx 0.2
+# Testing CipherLynx 0.3
 
 Internal tests establish behavior for checked cases, not full console accuracy. See [compatibility](COMPATIBILITY.md) for the release sweep and [hardware](HARDWARE.md) for physical verification gaps.
 
@@ -10,6 +10,8 @@ ctest --test-dir build/developer --output-on-failure
 ```
 
 Python 3 and developer tools must be enabled for the two Python integration tests. See [build instructions](BUILDING.md) for Debug+UBSan. `tests/test_abi.c` and the Linux export map preserve the public ABI; test sources include CPU, Mikey, Suzy, cartridges, audio, BS93, DMA, frontend adapter and reference sprite workloads.
+
+The v0.3 `v03_state_history_movie_capture` case adds state round-trip/replay and corrupt/mismatched state rejection, rewind/stereo sample order, movie encoding, raw RAM/mix controls, PNG and AVI checks. The v0.3 directional test covers standard SDL controller buttons, raw joystick hats, diagonal input, digital priority, analog fallback, all display rotations and gamepad-only inversion. Physical gamepads still require testing. Historical v0.2 compatibility results remain in the original chart.
 
 ## Reproduce the compatibility sweep
 

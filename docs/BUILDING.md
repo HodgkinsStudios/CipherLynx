@@ -1,8 +1,8 @@
 # CipherLynx — Ubuntu build and development guide
 
-**Project:** HodgkinsStudios CipherLynx | **Release:** v0.2 (experimental developer preview)
+**Project:** HodgkinsStudios CipherLynx | **Release:** v0.3 (experimental frontend update)
 
-This is a native C++17 emulator with a standalone shared core (`libCipherLynxCore.so.1`) and an existing GTK3/SDL2 frontend (`CipherLynx`). Source also supports Code::Blocks. The build scripts do not download firmware or cartridges.
+This is a native C++17 emulator with a standalone shared core (`libCipherLynxCore.so.1`) and a custom SDL2 desktop with GTK3 native dialogs (`CipherLynx`). Source also supports Code::Blocks. The build scripts do not download firmware or cartridges.
 
 ## Prerequisites
 
@@ -10,21 +10,21 @@ Ubuntu/Debian:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libgtk-3-dev libsdl2-dev
+sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libsdl2-2.0-0 libgtk-3-0t64
 ```
 
-GTK3 and SDL2 are required to produce the **playable desktop application**. zlib is required for the core's ZIP cartridge support. The core and its headless tests can build without GTK3/SDL2.
+SDL2 is required to launch the desktop; GTK3 is required for its native file/folder dialogs. Both are loaded at runtime, and their development headers are not required. On older Ubuntu releases install `libgtk-3-0` instead of `libgtk-3-0t64`. zlib is required for the core's ZIP cartridge support. The core and its headless tests can build without GTK3/SDL2.
 
 ## Two explicit build modes
 
-### Emulator only (the normal v0.2 application build)
+### Emulator only (the normal v0.3 application build)
 
 ```bash
 ./build_emulator.sh
 ./build/emulator/CipherLynx
 ```
 
-Builds the GUI and `libCipherLynxCore.so` only. Tests, internal static test library and diagnostic tools are **disabled**. This script **fails** during CMake configuration if GTK3/SDL2 development dependencies are missing; it will not falsely claim a complete emulator build. The core is stored next to the executable with an origin-relative runtime path.
+Builds the GUI and `libCipherLynxCore.so` only. Tests, internal static test library and diagnostic tools are **disabled**. This script requires a Linux desktop target; runtime libraries are checked when the app or dialog is opened. The core is stored next to the executable with an origin-relative runtime path.
 
 ### Full developer build and tests
 
@@ -32,7 +32,7 @@ Builds the GUI and `libCipherLynxCore.so` only. Tests, internal static test libr
 ./build_all.sh
 ```
 
-Builds the shared core, all 68 CTest regression programs, the boot-probe/diagnostic tools, and the GTK3/SDL2 frontend **if dependencies exist**, then runs all regression tests. If GTK3/SDL2 is absent, it prints a warning that the GUI was not built, and proceeds with headless coverage. CTest programs are kept outside production builds.
+Builds the shared core, all 69 CTest cases, the boot-probe/diagnostic tools, and the Linux SDL2 desktop, then runs all regression tests. Runtime libraries are not needed for the headless regression suite. CTest programs are kept outside production builds.
 
 To repeat with custom settings:
 

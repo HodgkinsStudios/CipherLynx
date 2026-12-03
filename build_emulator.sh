@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runtime-only build: native GTK3/SDL2 emulator + independent libCipherLynxCore.
+# Runtime-only build: SDL2 desktop emulator with GTK3 native dialogs + independent libCipherLynxCore.
 # Never compiles test binaries, benchmark/diagnostic utilities or static test core.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

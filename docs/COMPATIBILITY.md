@@ -1,5 +1,7 @@
 # CipherLynx v0.2 — ROM compatibility
 
+> v0.3 frontend update: this chart preserves the original v0.2 startup milestone measurements. The v0.3 state replay sweep is a separate short-duration check; it does not supersede the chart or establish full gameplay.
+
 ## Results
 
 | Configuration | Startup pass | Fail |

@@ -1,6 +1,6 @@
 # CipherLynx Core SDK — Public C ABI v1
 
-**HodgkinsStudios CipherLynx** | **v0.2 experimental developer preview**
+**HodgkinsStudios CipherLynx** | **v0.3 experimental frontend update**
 
 The standalone C++17 emulation core exposes a **stable C ABI** for native consumers. It is independent of GTK3 and SDL2, with `zlib` as a runtime dependency for ZIP loading. See `include/cipherlynx/core_api.h` for the normative signature and structure definitions.
 
@@ -10,7 +10,7 @@ The standalone C++17 emulation core exposes a **stable C ABI** for native consum
 |---|---|
 | Shared library | `libCipherLynxCore.so.1` (Linux), `SOVERSION 1` |
 | Public ABI | `CL_CORE_ABI_VERSION == 1` |
-| Public exported functions | 38 functions with `cl_` prefix (34 original + 4 additive) (not additional C++ symbols) |
+| Public exported functions | 46 functions with `cl_` prefix (38 inherited + 8 additive) (not additional C++ symbols) |
 | Object lifetime | Opaque `cl_machine*`, create and destroy via C functions |
 | Calls | Synchronous, not reentrant for a single machine; caller owns concurrency coordination |
 | Screen | 160 × 102, 32-bit ARGB pixels |
@@ -49,7 +49,7 @@ The library does not ship copyrighted BIOS or cartridges. Link a consumer using 
 
 ## Model selection and stereo (additive ABI v1)
 
-`cl_machine_set_model(machine, CL_MODEL_LYNX_I)` or `CL_MODEL_LYNX_II` selects CPU and audio revision behavior. The default is Lynx II. A changed model resets the machine but preserves loaded BIOS and cartridge. An identical model request is a no-op; invalid arguments are rejected. Model selection is not yet exposed by the native GUI.
+`cl_machine_set_model(machine, CL_MODEL_LYNX_I)` or `CL_MODEL_LYNX_II` selects CPU and audio revision behavior. The default is Lynx II. A changed model resets the machine but preserves loaded BIOS and cartridge. An identical model request is a no-op; invalid arguments are rejected. Model selection is exposed by Configure → Lynx Hardware.
 
 `cl_machine_audio_stereo_available` reports available stereo frames. `cl_machine_audio_stereo_read` consumes frames in L,R order; allocate two signed 16-bit elements per requested frame. Both mono and stereo queues are independently bounded to 48,000 frames/samples. The original mono API is unchanged; use either or both queues. Analog fidelity is not certified.
 
@@ -63,4 +63,14 @@ A valid BS93 RAM executable can be passed to `cl_machine_load_cartridge()` witho
 
 ## Compatibility policy
 
-Do not change exported signatures, symbol names or ABI major 1 during a housekeeping pass. New platform and hardware work must be tested against `tests/test_abi.c` and an exported-symbol list. The release version is 0.2.0; the ABI major remains 1.
+Do not change exported signatures, symbol names or ABI major 1 during a housekeeping pass. New platform and hardware work must be tested against `tests/test_abi.c` and an exported-symbol list. The release version is 0.3.0; the ABI major remains 1.
+
+## v0.3 state and host controls (eight additive ABI v1 functions)
+
+- `cl_machine_state_size` returns the current encoded size, or zero if unavailable. `cl_machine_save_state` writes the complete versioned state into caller-owned storage and returns bytes written (zero on failure). A loaded cartridge is required.
+- `cl_machine_load_state` validates format, length, CRC, media identity and model before committing. Load the matching ROM and BIOS first. Invalid or mismatched state loads do not replace the existing machine. Use trusted local states; checksum is not authentication. State format v1 does not promise cross-release compatibility.
+- `cl_machine_set_output_mask` and `cl_machine_get_output_mask` control four host stereo mix bits (bit 0–3; default 15). They do not stop hardware channel timing or change the legacy mono API. This host preference is not part of a snapshot.
+- `cl_machine_has_eeprom` exposes EEPROM presence; `cl_machine_cartridge_rotation` exposes the LNX rotation metadata (0 none, 1 left, 2 right).
+- `cl_machine_poke_ram` writes physical RAM without peripheral side effects; intended for explicitly enabled host RAM cheats. No automatic game patches are introduced.
+
+Snapshots include volatile EEPROM cells but not persistence paths. Restore does not roll back disk files. Rewind and TAS are disabled for EEPROM cartridges in the desktop.

@@ -9,6 +9,7 @@
 #include <vector>
 
 namespace cipherlynx {
+class StateCodec;
 constexpr int kScreenWidth = 160;
 constexpr int kScreenHeight = 102;
 constexpr std::size_t kRamSize = 65536;
@@ -62,6 +63,7 @@ private:
 // hardware 16 MHz master tick; the CPU advances individual access edges.
 // Variable DTACK and full physical bus arbitration remain future work.
 struct Mikey {
+    friend class Machine;
     std::array<uint8_t,256> registers{};
     std::array<uint8_t,4> audioLevels{};
     uint16_t prescalerPhase=0; // shared free-running divider (up to 128us on Timer 6), in master ticks
@@ -81,6 +83,7 @@ struct Mikey {
     std::deque<int16_t> pcm;
     std::array<int64_t,2> stereoFilterQ16{};
     std::deque<std::array<int16_t,2>> stereoPcm;
+    uint8_t outputMask=15; // host-only DAC mix mask, never changes hardware registers
     bool stereoHardware=true; // Lynx II; Lynx I routes all channels to both ears
     std::size_t readStereo(int16_t* output,std::size_t frameCapacity);
     uint64_t generatedAudioSamples=0;
@@ -144,6 +147,7 @@ struct Timers {std::array<uint64_t,8> counters{};void reset(){counters.fill(0);}
 // 8-bit shift register + 12-bit counter cartridge port. All cartridge
 // accesses happen through Suzy $FCB2/$FCB3, NOT a flat CPU ROM mapping.
 class CartridgePort {
+    friend class Machine;
 public:
     void connect(const Cartridge* cartridge){cartridge_=cartridge;}
     void reset();
@@ -188,6 +192,7 @@ private:
 };
 // MAPCTL shadow RAM layout, with explicit Mikey/Suzy/cartridge side effects.
 class MemoryBus {
+    friend class Machine;
 public:
     void connect(const BootRom* boot,Mikey* mikey,Suzy* suzy,const InputState* input,CartridgePort* port);
     void reset();
@@ -281,6 +286,13 @@ enum class ExecutionStatus {NoBios,NoCartridge,NotImplemented,Rendered};
 class Machine {
 public:
     Machine();
+    std::vector<uint8_t> saveState();
+    bool loadState(const uint8_t* data,size_t size);
+    void setOutputMask(uint8_t mask){mikey_.outputMask=mask&15;}
+    uint8_t outputMask()const{return mikey_.outputMask;}
+    void pokeRam(uint16_t a,uint8_t v){bus_.pokeRam(a,v);}
+    bool hasEeprom()const{return !port_.eeprom_.cells.empty();}
+    uint8_t rotation()const{return cartridge_.header().rotation;}
     Result loadBios(const std::filesystem::path& file);
     Result loadCartridge(const std::filesystem::path& file);
     void reset();
@@ -331,6 +343,8 @@ public:
     std::size_t stereoAvailable()const{return mikey_.stereoPcm.size();}
     std::size_t readStereo(int16_t* data,std::size_t frames){return mikey_.readStereo(data,frames);}
 private:
+    void stateFields(StateCodec&);
+    uint32_t mediaIdentity()const;
     BootRom bios_;
     Cartridge cartridge_;
     Cpu65SC02 cpu_;

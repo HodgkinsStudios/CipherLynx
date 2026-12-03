@@ -21,22 +21,24 @@
     <Compiler>
       <Add option="-std=c++17" />
       <Add option="-Wall" />
-      <Add option="`pkg-config --cflags gtk+-3.0 sdl2`" />
       <Add directory="include" />
       <Add directory="src/frontend" />
     </Compiler>
     <Linker>
       <Add directory="build" />
       <Add library="CipherLynxCore" />
+      <Add library="z" />
+      <Add library="dl" />
       <Add option="-Wl,-rpath,\$ORIGIN" />
-      <Add option="`pkg-config --libs gtk+-3.0 sdl2`" />
     </Linker>
     <Unit filename="include/cipherlynx/core_api.h" />
-    <Unit filename="src/frontend/CoreClient.hpp" />
-    <Unit filename="src/frontend/CoreClient.cpp" />
-    <Unit filename="src/frontend/InputConfig.hpp" />
-    <Unit filename="src/frontend/InputConfig.cpp" />
     <Unit filename="src/frontend/main.cpp" />
+    <Unit filename="src/frontend/DesktopUi.hpp" />
+    <Unit filename="src/frontend/DirectionalInput.hpp" />
+    <Unit filename="src/frontend/NativeChooser.hpp" />
+    <Unit filename="src/frontend/HostFeatures.hpp" />
+    <Unit filename="src/frontend/LogoData.hpp" />
+    <Unit filename="src/frontend/sdl2_minimal.h" />
     <Extensions><code_completion /></Extensions>
   </Project>
 </CodeBlocks_project_file>

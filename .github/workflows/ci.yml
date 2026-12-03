@@ -12,7 +12,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake pkg-config python3 zlib1g-dev libgtk-3-dev libsdl2-dev
+          sudo apt-get install -y build-essential cmake pkg-config python3 zlib1g-dev libgtk-3-0t64 libsdl2-2.0-0
       - name: Desktop release build
         run: |
           ./build_emulator.sh
@@ -23,4 +23,46 @@ jobs:
         run: ./build_all.sh
       - name: Public ABI v1 export count
         run: |
-          test "$(nm -D --defined-only build/developer/libCipherLynxCore.so.1 | awk '{print $3}' | grep -c '^cl_')" -eq 38
+          test "$(nm -D --defined-only build/developer/libCipherLynxCore.so.1 | awk '{print $3}' | grep -c '^cl_')" -eq 46
+  publish-v03:
+    # Explicit release commit only; ordinary pushes and pull requests cannot publish.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish-v0.3]')
+    needs: ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install release build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake zlib1g-dev zip
+      - name: Compile portable Linux package
+        run: |
+          cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DCMAKE_BUILD_RPATH_USE_ORIGIN=ON -DBUILD_TESTING=OFF -DCIPHERLYNX_BUILD_TOOLS=OFF
+          cmake --build build/release --parallel 2 --target CipherLynx CipherLynxCore
+          mkdir -p dist/CipherLynx-v0.3.0-Linux-x86_64
+          p=dist/CipherLynx-v0.3.0-Linux-x86_64
+          cp build/release/CipherLynx "$p/"
+          cp -L build/release/libCipherLynxCore.so.1 "$p/"
+          cp CHANGELOG.md docs/USER_GUIDE.md "$p/"
+          cp -r assets third_party "$p/"
+          printf '%s\n' 'Ubuntu 24.04 x86-64 Release build. Keep the executable and shared library together.' 'Install libsdl2-2.0-0 libgtk-3-0t64 zlib1g libstdc++6 if needed.' 'Run ./CipherLynx. Use your own Lynx BIOS and ROMs.' 'If both D-pad axes are reversed, select Input > Invert Gamepad Directions.' > "$p/START_HERE.txt"
+          "$p/CipherLynx" --help
+          (cd dist && zip -qr CipherLynx-v0.3.0-Linux-x86_64.zip CipherLynx-v0.3.0-Linux-x86_64)
+          git archive --format=zip --prefix=CipherLynx-0.3.0/ HEAD > dist/CipherLynx-v0.3.0-source.zip
+          unzip -tq dist/CipherLynx-v0.3.0-Linux-x86_64.zip
+          unzip -tq dist/CipherLynx-v0.3.0-source.zip
+      - name: Publish v0.3 pre-release (never replace an existing tag)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git ls-remote --exit-code --tags origin refs/tags/v0.3 >/dev/null; then
+            echo 'v0.3 already exists; refusing to overwrite it.' >&2
+            exit 1
+          else
+            rc=$?
+            test "$rc" -eq 2
+          fi
+          gh release create v0.3 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'CipherLynx v0.3 — UI / Frontend Update' --notes-file docs/RELEASE.md dist/CipherLynx-v0.3.0-Linux-x86_64.zip dist/CipherLynx-v0.3.0-source.zip
