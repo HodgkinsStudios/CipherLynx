@@ -1,8 +1,12 @@
-# CipherLynx v0.2 — ROM compatibility
+# CipherLynx — ROM compatibility
 
-> v0.3 frontend update: this chart preserves the original v0.2 startup milestone measurements. The v0.3 state replay sweep is a separate short-duration check; it does not supersede the chart or establish full gameplay.
+> v0.3.1 frontend update: this chart preserves the original v0.2 startup milestone measurements. The v0.3 state replay sweep is a separate short-duration check; it does not supersede the chart or establish full gameplay.
 
-## Results
+## v0.3.1 comparison
+
+The v0.3.1 short startup comparison found no differences versus v0.3.0 across all 119 runnable images (116 LNX cartridges and three BS93 programs). The two firmware files are not games. The 116 LNX cartridges also matched with the distinct alternate BIOS; see [V031_VERIFICATION.md](V031_VERIFICATION.md) for scope and results. CP006 repeated the 238 exact state-replay comparisons and matched 18/18 fixed 20-second runs (nine selected images × two BIOSes). These probes do not replace the historical title-screen milestone chart below.
+
+## Historical v0.2 startup results
 
 | Configuration | Startup pass | Fail |
 |---|---:|---:|

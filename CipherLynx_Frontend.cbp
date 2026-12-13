@@ -34,6 +34,9 @@
     <Unit filename="include/cipherlynx/core_api.h" />
     <Unit filename="src/frontend/main.cpp" />
     <Unit filename="src/frontend/DesktopUi.hpp" />
+    <Unit filename="src/frontend/ui/DesktopStyle.hpp" />
+    <Unit filename="src/frontend/ui/DesktopScreens.hpp" />
+    <Unit filename="src/common/DataDirectory.hpp" />
     <Unit filename="src/frontend/DirectionalInput.hpp" />
     <Unit filename="src/frontend/NativeChooser.hpp" />
     <Unit filename="src/frontend/HostFeatures.hpp" />

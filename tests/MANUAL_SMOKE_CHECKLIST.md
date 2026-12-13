@@ -1,7 +1,8 @@
-# v0.3 native desktop checklist
+# v0.3.1 native desktop checklist
 
 On Ubuntu with SDL2 and GTK3 runtime libraries:
 
+- Check System, Light and Dark appearance, theme/status persistence, Cairo/bitmap fallback, all seven Preferences tabs, menu keyboard navigation and keyboard shortcuts.
 - Launch empty, open and cancel BIOS/ROM dialogs; load valid BIOS and normal ROM, reject invalid files; load a BS93 executable without BIOS; load single-ROM ZIP and drag/drop.
 - Verify aspect-preserving fullscreen, stretched fullscreen, ESC cycling, F11, window resizing, automatic/manual rotation and display-relative directions.
 - Test all nine Lynx buttons, keyboard remapping, raw and mapped gamepads, hotplug, unassign/default/save, restart persistence, focus loss and pause while editing settings.

@@ -1,6 +1,6 @@
 # CipherLynx — Ubuntu build and development guide
 
-**Project:** HodgkinsStudios CipherLynx | **Release:** v0.3 (experimental frontend update)
+**Project:** HodgkinsStudios CipherLynx | **Release:** v0.3.1 (experimental frontend update)
 
 This is a native C++17 emulator with a standalone shared core (`libCipherLynxCore.so.1`) and a custom SDL2 desktop with GTK3 native dialogs (`CipherLynx`). Source also supports Code::Blocks. The build scripts do not download firmware or cartridges.
 
@@ -10,14 +10,14 @@ Ubuntu/Debian:
 
 ```bash
 sudo apt update
-sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libsdl2-2.0-0 libgtk-3-0t64
+sudo apt install build-essential cmake pkg-config python3 zlib1g-dev libsdl2-2.0-0 libgtk-3-0t64 libcairo2
 ```
 
 SDL2 is required to launch the desktop; GTK3 is required for its native file/folder dialogs. Both are loaded at runtime, and their development headers are not required. On older Ubuntu releases install `libgtk-3-0` instead of `libgtk-3-0t64`. zlib is required for the core's ZIP cartridge support. The core and its headless tests can build without GTK3/SDL2.
 
 ## Two explicit build modes
 
-### Emulator only (the normal v0.3 application build)
+### Emulator only (the normal v0.3.1 application build)
 
 ```bash
 ./build_emulator.sh
@@ -32,7 +32,7 @@ Builds the GUI and `libCipherLynxCore.so` only. Tests, internal static test libr
 ./build_all.sh
 ```
 
-Builds the shared core, all 69 CTest cases, the boot-probe/diagnostic tools, and the Linux SDL2 desktop, then runs all regression tests. Runtime libraries are not needed for the headless regression suite. CTest programs are kept outside production builds.
+Builds the shared core, all 71 CTest cases (with Python and tools enabled), the boot-probe/diagnostic tools, and the Linux SDL2 desktop, then runs all regression tests. Runtime libraries are not needed for the headless regression suite. CTest programs are kept outside production builds.
 
 To repeat with custom settings:
 
@@ -70,7 +70,7 @@ ctest --test-dir build/ubsan --output-on-failure
 
 ## Cartridge and BIOS loading
 
-Ordinary cartridges require a user-supplied 512-byte Atari Lynx BIOS through **File > Load Lynx BIOS**, then **File > Load Atari Lynx ROM**. Valid BS93 RAM executables can launch with or without BIOS. The ROM chooser accepts `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll`, and `.zip`. ZIP archives must contain **exactly one** recognized cartridge file. Store and Deflate methods are supported; ZIP64, encrypted or split archives and multiple recognized ROMs are refused. The core enforces a 64 MiB ZIP and a 16 MiB expanded ROM limit, validates CRC-32, and does not extract ROMs to disk.
+Ordinary cartridges require a user-supplied 512-byte Atari Lynx BIOS through **File > Import Lynx BIOS**, then **File > Open ROM**. Valid BS93 RAM executables can launch with or without BIOS. The ROM chooser accepts `.lnx`, `.lyx`, `.rom`, `.bin`, `.o`, `.bll`, and `.zip`. ZIP archives must contain **exactly one** recognized cartridge file. Store and Deflate methods are supported; ZIP64, encrypted or split archives and multiple recognized ROMs are refused. The core enforces a 64 MiB ZIP and a 16 MiB expanded ROM limit, validates CRC-32, and does not extract ROMs to disk.
 
 **Do not bundle BIOS, game images, screenshot captures from private cartridges, credentials or build caches.**
 
@@ -88,4 +88,6 @@ After a successful GUI build, you can install the application, shared core and i
 cmake --install build/emulator --prefix "$HOME/.local"
 ```
 
-The icon is installed under `share/icons/hicolor/256x256/apps/` and the desktop launcher under `share/applications/`. The installed shared library path may need to be visible to your dynamic linker depending on the chosen prefix; a simple run from `build/emulator/` uses the built-in origin-relative path and does not require installation. Do not claim this desktop installation has been smoke-tested until done on a machine with GTK3/SDL2.
+The icon is installed under `share/icons/hicolor/256x256/apps/` and the desktop launcher under `share/applications/`. The installed executable uses an origin-relative library path; a simple run from `build/emulator/` does not require installation. See the verification report for local install smoke results. A real Ubuntu desktop still needs native-device validation.
+
+The v0.3.1 desktop optionally loads `libcairo2` for system fonts; no Cairo development headers are needed. `CIPHERLYNX_BITMAP_TEXT=1` forces the fallback font for troubleshooting.

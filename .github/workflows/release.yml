@@ -1,0 +1,64 @@
+name: Publish CipherLynx v0.3.1
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: 'Type v0.3.1 to publish this pre-release from main'
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: cipherlynx-release-v0.3.1
+  cancel-in-progress: false
+jobs:
+  validate:
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.confirmation == 'v0.3.1') || (github.event_name == 'push' && github.event.head_commit.message == 'Authorize CipherLynx v0.3.1 pre-release [publish-v0.3.1]'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake python3 zlib1g-dev zip unzip
+      - name: Verify and package
+        run: |
+          ./build_all.sh
+          test "$(nm -D --defined-only build/developer/libCipherLynxCore.so.1 | awk '{print $3}' | grep -c '^cl_')" -eq 46
+          ./packaging/package_release.sh
+          git archive --format=zip --prefix=CipherLynx-0.3.1/ HEAD > dist/CipherLynx-v0.3.1-source.zip
+          unzip -tq dist/CipherLynx-v0.3.1-source.zip
+          (cd dist && sha256sum *.zip > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cipherlynx-v031-release
+          path: dist/
+          if-no-files-found: error
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cipherlynx-v031-release
+          path: dist
+      - name: Publish v0.3.1 pre-release (never replace existing tag or release)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum -c SHA256SUMS)
+          if git ls-remote --exit-code --tags origin refs/tags/v0.3.1 >/dev/null; then
+            echo 'v0.3.1 already exists; refusing to overwrite it.' >&2
+            exit 1
+          else
+            rc=$?
+            test "$rc" -eq 2
+          fi
+          gh release create v0.3.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title 'CipherLynx v0.3.1 — CipherNES-style desktop upgrade' --notes-file docs/RELEASE.md dist/*.zip dist/SHA256SUMS

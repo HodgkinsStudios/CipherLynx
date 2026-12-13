@@ -1,7 +1,7 @@
 # CipherLynx — Architecture
 
 
-**Version:** v0.3 experimental frontend update · **Primary environment:** C++17 / Ubuntu Linux
+**Version:** v0.3.1 experimental frontend update · **Primary environment:** C++17 / Ubuntu Linux
 
 ## Separation of concerns
 
@@ -50,3 +50,7 @@ The CPU scheduler, shared-bus arbitration, sprite FIFO, display DMA and analog a
 ## v0.3 boundaries
 
 The desktop directly uses the public C ABI; it does not include private core headers. `HostFeatures.hpp` owns per-image settings, compressed rewind history, and input movie encoding. `DesktopUi.hpp` handles rendering and capture; `NativeChooser.hpp` runs a GTK dialog helper process. `CoreClient` and `InputConfig` are legacy sources, not linked into the new desktop; the former retains its regression test. State serialization is necessarily core-side because only the core owns the CPU, memory, DMA, timer, audio and EEPROM internals. All file naming, save slots, movie policy and UI scheduling remain host-side.
+
+### v0.3.1 desktop layer
+
+The theme/font renderer and desktop screens live under `src/frontend/ui/`. The application data resolver in `src/common/DataDirectory.hpp` is shared by the UI and core. No hardware execution components were changed.

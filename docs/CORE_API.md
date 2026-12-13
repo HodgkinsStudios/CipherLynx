@@ -1,6 +1,6 @@
 # CipherLynx Core SDK — Public C ABI v1
 
-**HodgkinsStudios CipherLynx** | **v0.3 experimental frontend update**
+**HodgkinsStudios CipherLynx** | **v0.3.1 experimental frontend update**
 
 The standalone C++17 emulation core exposes a **stable C ABI** for native consumers. It is independent of GTK3 and SDL2, with `zlib` as a runtime dependency for ZIP loading. See `include/cipherlynx/core_api.h` for the normative signature and structure definitions.
 
@@ -63,7 +63,7 @@ A valid BS93 RAM executable can be passed to `cl_machine_load_cartridge()` witho
 
 ## Compatibility policy
 
-Do not change exported signatures, symbol names or ABI major 1 during a housekeeping pass. New platform and hardware work must be tested against `tests/test_abi.c` and an exported-symbol list. The release version is 0.3.0; the ABI major remains 1.
+Do not change exported signatures, symbol names or ABI major 1 during a housekeeping pass. New platform and hardware work must be tested against `tests/test_abi.c` and an exported-symbol list. The release version is 0.3.1; the ABI major remains 1.
 
 ## v0.3 state and host controls (eight additive ABI v1 functions)
 

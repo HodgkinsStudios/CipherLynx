@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.1 — CipherNES-style desktop upgrade (2026-12-13)
+
+- Release preparation: clean Release and Debug+UBSan suites, reproducible virtual-desktop smoke harness, relocatable Linux package and manually dispatched pre-release workflow.
+
+- Adopted CipherNES visual system: persistent System/Light/Dark appearance, optional Cairo system fonts, compact menus, consistent controls and original Lynx branding.
+- Added seven-category Preferences and keyboard menu navigation/shortcut reference; preserved all Lynx hardware, rotation, input, audio, TAS, recording, rewind, states and cheat features.
+- Unified application-data resolution, kept legacy state/BIOS/EEPROM paths and added atomic PNG commit. Fixed idempotent display selection and held input leakage on panel/menu transitions.
+- Kept C ABI v1 and all 46 exports; no hardware execution or state format changes. 71/71 CTest cases pass. See v0.3.1 verification for current and historical test scope.
+
 ## v0.3.0 — UI / Frontend update (2026-12-02)
 
 - Gamepad direction correction: digital D-pad priority over the analog stick, explicit direction mapping and a persistent gamepad-only inversion option.

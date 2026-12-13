@@ -1,3 +1,4 @@
+#include "../common/DataDirectory.hpp"
 #include "CipherLynxCore.hpp"
 #include "CartridgeArchive.hpp"
 #include <algorithm>
@@ -625,13 +626,7 @@ ExecutionStatus Machine::frame() {
     return ExecutionStatus::Rendered;
 }
 
-fs::path applicationDataDirectory() {
-    const char* xdg = std::getenv("XDG_DATA_HOME");
-    if (xdg && *xdg) return fs::path(xdg)/"HodgkinsStudios"/"CipherLynx";
-    const char* home = std::getenv("HOME");
-    if (home && *home) return fs::path(home)/".local"/"share"/"HodgkinsStudios"/"CipherLynx";
-    return fs::temp_directory_path()/"HodgkinsStudios"/"CipherLynx";
-}
+fs::path applicationDataDirectory() { return cipherlynx_paths::dataDirectory(); }
 fs::path persistedBootRomPath() { return applicationDataDirectory()/"lynxboot.img"; }
 fs::path inputConfigPath() { return applicationDataDirectory()/"input.cfg"; }
 Result persistBootRom(const fs::path& source, const fs::path& dest) {

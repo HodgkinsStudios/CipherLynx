@@ -25,6 +25,7 @@
     <Unit filename="include/cipherlynx/core_api.h" />
     <Unit filename="src/core/CipherLynxCore.hpp" />
     <Unit filename="src/core/CipherLynxCore.cpp" />
+    <Unit filename="src/common/DataDirectory.hpp" />
     <Unit filename="src/core/CartridgeArchive.cpp" />
     <Unit filename="src/core/CartridgeArchive.hpp" />
     <Unit filename="src/core/Cpu65SC02.cpp" />

@@ -1,11 +1,21 @@
-# CipherLynx v0.3.0 — UI / Frontend update
+# CipherLynx v0.3.1 — CipherNES-style desktop upgrade
 
-Experimental pre-release for Ubuntu Linux. The release replaces the old desktop with a CipherSMS-style SDL2 frontend, adapting the controls and system options to Atari Lynx. See [frontend port](FRONTEND_PORT.md), [user guide](USER_GUIDE.md), [building](BUILDING.md) and [compatibility](COMPATIBILITY.md).
+A frontend-focused experimental release for Ubuntu Linux, bringing CipherLynx into the HodgkinsStudios desktop design family.
 
-Release scope: preserve prior hardware emulation, original branding, genuine BIOS requirements and ABI major 1; add eight host-facing C API functions and versioned state snapshots. This is not an accuracy or full-game compatibility release. Native desktop validation on the user's actual hardware is still required.
+## Highlights
 
-Distribution: full source and an optional Linux x86-64 build, with existing build scripts, source assets, regression tests, local GitHub metadata and scoped frontend notices. No commercial ROMs, BIOS images, private saves, game captures or build caches are distributed. The guarded GitHub Actions release job runs only for a main-branch push explicitly marked `[publish-v0.3]`, after the normal CI suite succeeds. It creates a pre-release without replacing existing tags.
+- System, Light and Dark appearance, optional Cairo fonts with bitmap fallback, and original CipherLynx branding.
+- Six organized menus, seven-category Preferences, keyboard menu navigation and a shortcut reference.
+- Refreshed controller, hardware, About and cheat panels; existing rotation, fullscreen, Lynx I/II, save states, stereo audio, TAS, rewind, fast-forward, cheats and capture preserved.
+- Shared application data resolver with default `~/.local/share/HodgkinsStudios/CipherLynx`. Existing save-state, BIOS and EEPROM paths and formats remain compatible.
+- Independent core C ABI v1 and all 46 public exports preserved; no hardware execution or state encoding changes.
 
-Verification of this source: Release build and 70/70 CTest cases passed; 46 C ABI exports confirmed; 242/242 short startup state replays passed in the preceding v0.3 build (no core changes in the direction correction) with supplied private media. AVI inspected with ffprobe: 160×102 raw video and 48 kHz two-channel PCM.
+## Verification
 
-Gamepad direction correction: digital D-pad input takes priority over analog stick input. If both axes are still reversed on a particular controller, enable **Input → Invert Gamepad Directions**; the preference persists without affecting keyboard input. Physical controller verification is still outstanding.
+Clean Release and Debug+UBSan regression suites: **71/71 each**. Short startup comparisons against v0.3.0: **119/119** original configuration and **116/116** alternate-BIOS LNX cartridges match. Both-BIOS exact framebuffer, stereo PCM and serialized-state/replay comparisons: **238/238 matched**. An additional 18/18 fixed 20-second comparisons across nine selected images and both BIOSes matched. Historical v0.2 title/equivalent startup compatibility remains 119/119 per BIOS and is not a new v0.3.1 gameplay certification. See the repository verification and compatibility documents for methods and limitations.
+
+Virtual X11 desktop checks use synthetic media and dummy audio. Physical controllers, actual audio devices, native window managers/high-DPI and extended gameplay still require testing.
+
+## Installation
+
+Extract the Linux ZIP, keep the `bin/` and `lib/` directories in their original relative layout, and run `./bin/CipherLynx`. Install SDL2, GTK3, zlib, libstdc++ and optional Cairo runtime libraries, or build from source using `./build_emulator.sh`. Import your own legally obtained Lynx BIOS and game images. No BIOS, ROMs or private save data are included. The project is independent and unofficial.

@@ -1,4 +1,4 @@
-# Testing CipherLynx 0.3
+# Testing CipherLynx 0.3.1
 
 Internal tests establish behavior for checked cases, not full console accuracy. See [compatibility](COMPATIBILITY.md) for the release sweep and [hardware](HARDWARE.md) for physical verification gaps.
 
@@ -31,3 +31,18 @@ The runner starts a fresh machine for every ROM/mode, isolates EEPROM state, cap
 ## Native frontend validation
 
 Build using `./build_emulator.sh` on Ubuntu with GTK3/SDL2 and complete [manual smoke checklist](../tests/MANUAL_SMOKE_CHECKLIST.md). Check video, audio, input remapping, controller attach/removal, load dialogs, reset, installation and clean exit. Headless adapter tests do not substitute for this.
+
+## v0.3.1
+
+The new shared data-directory path regression checks HOME, absolute and relative XDG values, real-home fallback, and public API path agreement. See [V031_VERIFICATION.md](V031_VERIFICATION.md) for exact desktop and ROM comparison evidence.
+
+### Optional virtual desktop regression
+
+With Xvfb, SDL2, GTK3, Cairo, Python Xlib and Pillow installed, run the following with a separately built v0.3.0 baseline and the current desktop binary. The test generates a tiny BS93 program and a synthetic 512-byte BIOS fixture in isolated temporary storage; it never requires private firmware or game data. The firmware fixture tests installation bytes only, not hardware boot.
+
+```bash
+xvfb-run -a -s '-screen 0 1600x1000x24' python3 tests/gui_v031_smoke.py \
+  --baseline /path/to/v030/CipherLynx --candidate build/developer/CipherLynx
+```
+
+The local package can be built without contacting GitHub with `./packaging/package_release.sh`; see [release procedure](RELEASING.md).

@@ -1,10 +1,13 @@
 // UI primitives derived from CipherNES Ubuntu (MIT, Copyright (c) 2026 Jacob Hodgkins).
 #pragma once
 #include "sdl2_minimal.h"
+#include "ui/DesktopStyle.hpp"
 #include <algorithm>
 #include <cctype>
 #include <cstdint>
 #include <cstdlib>
+#include <cstdio>
+#include <unistd.h>
 #include <cstring>
 #include <dlfcn.h>
 #include <fstream>
@@ -70,6 +73,7 @@ struct SDLApi {
     void (*DestroyTexture)(SDL_Texture*);
     int (*UpdateTexture)(SDL_Texture*, const SDL_Rect*, const void*, int);
     int (*SetRenderDrawColor)(SDL_Renderer*, Uint8, Uint8, Uint8, Uint8);
+    int (*SetTextureBlendMode)(SDL_Texture*, int);
     int (*SetRenderDrawBlendMode)(SDL_Renderer*, int);
     int (*RenderClear)(SDL_Renderer*);
     int (*RenderCopy)(SDL_Renderer*, SDL_Texture*, const SDL_Rect*, const SDL_Rect*);
@@ -126,7 +130,7 @@ struct SDLApi {
         GetWindowID = NULL; GetWindowSize = NULL;
         CreateRenderer = NULL; DestroyRenderer = NULL; CreateTexture = NULL;
         DestroyTexture = NULL; UpdateTexture = NULL; SetRenderDrawColor = NULL;
-        SetRenderDrawBlendMode = NULL; RenderClear = NULL; RenderCopy = NULL;
+        SetTextureBlendMode = NULL; SetRenderDrawBlendMode = NULL; RenderClear = NULL; RenderCopy = NULL;
         RenderFillRect = NULL; RenderDrawRect = NULL; RenderDrawLine = NULL; RenderReadPixels = NULL;
         RenderPresent = NULL; GetRendererOutputSize = NULL; PollEvent = NULL;
         GetKeyboardState = NULL; Delay = NULL; GetPerformanceCounter = NULL;
@@ -179,7 +183,7 @@ struct SDLApi {
         LOAD_SDL(GetWindowID); LOAD_SDL(GetWindowSize);
         LOAD_SDL(CreateRenderer); LOAD_SDL(DestroyRenderer); LOAD_SDL(CreateTexture);
         LOAD_SDL(DestroyTexture); LOAD_SDL(UpdateTexture); LOAD_SDL(SetRenderDrawColor);
-        LOAD_SDL(SetRenderDrawBlendMode); LOAD_SDL(RenderClear); LOAD_SDL(RenderCopy);
+        LOAD_SDL(SetTextureBlendMode); LOAD_SDL(SetRenderDrawBlendMode); LOAD_SDL(RenderClear); LOAD_SDL(RenderCopy);
         LOAD_SDL(RenderFillRect); LOAD_SDL(RenderDrawRect); LOAD_SDL(RenderDrawLine);
         LOAD_SDL(RenderReadPixels);
         LOAD_SDL(RenderPresent); LOAD_SDL(GetRendererOutputSize); LOAD_SDL(PollEvent);
@@ -239,11 +243,13 @@ std::vector<unsigned char> readBinary(const std::string& path) {
     return data;
 }
 
-bool writeBinary(const std::string& path, const std::vector<unsigned char>& data) {
-    std::ofstream out(path.c_str(), std::ios::binary | std::ios::trunc);
-    if (!out) return false;
-    if (!data.empty()) out.write(reinterpret_cast<const char*>(&data[0]), data.size());
-    return out.good();
+bool writeBinary(const std::string& path,const std::vector<unsigned char>& data) {
+    // Commit complete PNGs by a same-directory atomic rename.
+    std::string temp=path+".tmp-XXXXXX";int fd=mkstemp(temp.data());if(fd<0)return false;
+    FILE* out=fdopen(fd,"wb");bool ok=false;
+    if(out){bool written=fwrite(data.data(),1,data.size(),out)==data.size();bool flushed=fflush(out)==0;bool closed=fclose(out)==0;ok=written&&flushed&&closed;}else close(fd);
+    if(ok)ok=std::rename(temp.c_str(),path.c_str())==0;
+    if(!ok)std::remove(temp.c_str());return ok;
 }
 
 void appendU32LE(std::vector<unsigned char>& out, uint32_t v) {
@@ -478,7 +484,7 @@ const uint8_t* glyph(char c) {
     return blank;
 }
 
-int textWidth(const std::string& text, int scale = 2) { return static_cast<int>(text.size()) * 6 * scale; }
+int textWidth(const std::string& text, int scale = 2) { return textCache.width(text,scale); }
 
 bool pointInRect(int x, int y, const SDL_Rect& r) {
     return x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h;
@@ -593,7 +599,9 @@ char scancodeCharacter(SDL_Scancode key, bool shift) {
 
 void drawText(SDLApi& sdl, SDL_Renderer* renderer, int x, int y, const std::string& text, int scale,
               Uint8 red, Uint8 green, Uint8 blue, Uint8 alpha = 255) {
-    sdl.SetRenderDrawColor(renderer, red, green, blue, alpha);
+    auto color=ink(red,green,blue);
+    if(textCache.draw(sdl,renderer,x,y,text,scale,color,alpha))return;
+    sdl.SetRenderDrawColor(renderer,color.r,color.g,color.b,alpha);
     int cursor = x;
     for (size_t i = 0; i < text.size(); ++i) {
         const uint8_t* rows = glyph(text[i]);
@@ -607,25 +615,19 @@ void drawText(SDLApi& sdl, SDL_Renderer* renderer, int x, int y, const std::stri
     }
 }
 
-void drawPanel(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, Uint8 r = 12, Uint8 g = 20, Uint8 b = 32) {
-    sdl.SetRenderDrawColor(renderer, r, g, b, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, 78, 139, 196, 255); sdl.RenderDrawRect(renderer, &rect);
+inline void fillUi(SDLApi& s,SDL_Renderer* ren,SDL_Rect r,Color c){s.SetRenderDrawColor(ren,c.r,c.g,c.b,255);s.RenderFillRect(ren,&r);}
+inline void borderUi(SDLApi& s,SDL_Renderer* ren,SDL_Rect r,Color c){s.SetRenderDrawColor(ren,c.r,c.g,c.b,255);s.RenderDrawRect(ren,&r);}
+void drawPanel(SDLApi& s,SDL_Renderer* ren,const SDL_Rect& r,Uint8 red=12,Uint8 g=20,Uint8 b=32){fillUi(s,ren,r,panelColor(red,g,b));borderUi(s,ren,r,theme().border);}
+void drawButton(SDLApi& s,SDL_Renderer* ren,const SDL_Rect& r,const std::string& label,bool hot=false){
+    const auto& t=theme();fillUi(s,ren,r,hot?t.hover:t.field);borderUi(s,ren,r,hot?t.accent:t.border);
+    int scale=textWidth(label,2)<=r.w-12&&r.h>=20?2:1;std::string fit=label;
+    while(!fit.empty()&&textWidth(fit,scale)>r.w-12)fit.pop_back();
+    drawText(s,ren,r.x+std::max(6,(r.w-textWidth(fit,scale))/2),r.y+(r.h-fontSize(scale))/2,fit,scale,238,244,250);
 }
-
-void drawButton(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, const std::string& label, bool hot = false) {
-    sdl.SetRenderDrawColor(renderer, hot ? 45 : 28, hot ? 102 : 58, hot ? 150 : 86, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, hot ? 170 : 96, hot ? 220 : 158, 255, 255); sdl.RenderDrawRect(renderer, &rect);
-    int scale = rect.w >= textWidth(label, 2) + 16 ? 2 : 1;
-    drawText(sdl, renderer, rect.x + std::max(6, (rect.w - textWidth(label, scale)) / 2), rect.y + (rect.h - 7 * scale) / 2, label, scale, 238, 244, 250);
+void drawTextBox(SDLApi& s,SDL_Renderer* ren,const SDL_Rect& r,const std::string& label,const std::string& value,bool active){
+    drawText(s,ren,r.x,r.y-23,label,2,150,195,230);fillUi(s,ren,r,theme().field);borderUi(s,ren,r,active?theme().accent:theme().border);
+    drawText(s,ren,r.x+10,r.y+11,value+(active?"_":""),2,235,242,248);
 }
-
-void drawTextBox(SDLApi& sdl, SDL_Renderer* renderer, const SDL_Rect& rect, const std::string& label, const std::string& value, bool active) {
-    drawText(sdl, renderer, rect.x, rect.y - 23, label, 2, 150, 195, 230);
-    sdl.SetRenderDrawColor(renderer, active ? 22 : 8, active ? 55 : 18, active ? 82 : 28, 255); sdl.RenderFillRect(renderer, &rect);
-    sdl.SetRenderDrawColor(renderer, active ? 255 : 86, active ? 210 : 144, active ? 90 : 190, 255); sdl.RenderDrawRect(renderer, &rect);
-    drawText(sdl, renderer, rect.x + 10, rect.y + 11, value + (active ? "_" : ""), 2, 235, 242, 248);
-}
-
 // Display the native desktop file/folder chooser. No embedded file browser.
 // Linux uses the desktop's file chooser (zenity or KDE kdialog), macOS uses
 // the standard AppleScript-backed Cocoa open panel. Commands are fixed strings.
