@@ -1,4 +1,6 @@
-# CipherLynx Core SDK — Public C ABI v1
+# CipherLynx — Core API — C ABI v1
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 **HodgkinsStudios CipherLynx** | **v0.3.1 experimental frontend update**
 
