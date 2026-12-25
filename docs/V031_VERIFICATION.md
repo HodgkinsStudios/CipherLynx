@@ -1,10 +1,12 @@
-# CipherLynx v0.3.1 — verification (2026-12-13)
+# CipherLynx — v0.3.1 verification (2026-12-13)
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 ## Build and scope
 
 Restored CP000 exactly (archive SHA-256 `0cc326fe6f9778b09a0ee417012cbcab35df9d5e9b86fff28c69b8f2c99458ef`; inner manifest passed). Built the unmodified v0.3.0 baseline and v0.3.1 Release with GCC 14.2/CMake/Ninja on Linux. Baseline 70/70 CTest; candidate 71/71 including new path regression. The public C API header and 46 exports are unchanged; only `src/core/CipherLynxCore.cpp` (data-root resolution) and `CoreAPI.cpp` (version) differ in the core tree. All hardware execution and state encoding source files remain byte-identical.
 
-## Private ROM comparisons
+## ROM regression comparisons
 
 The supplied collection has 121 entries: 116 LNX cartridges, three BS93 RAM programs, and two identical copies of an alternate 512-byte firmware. The separate two BIOS ZIPs contain identical original firmware. Original BIOS SHA-256 `c26a36c1990bcf841155e5a6fea4d2ee1a4d53b3cc772e70f257a962ad43b383`; alternate `2e3aaf5ab638ad7d735232736bad78c90c4fce98f7a7974fd1d734f0c2e57d60`.
 
