@@ -1,6 +1,8 @@
-# CipherLynx v0.3.1 — CipherNES-style desktop upgrade
+# CipherLynx — v0.3.1 release notes
 
-A frontend-focused experimental release for Ubuntu Linux, bringing CipherLynx into the HodgkinsStudios desktop design family.
+[Documentation index](README.md) · [Project README](../README.md)
+
+An experimental Linux release focused on desktop improvements.
 
 ## Highlights
 
@@ -12,7 +14,7 @@ A frontend-focused experimental release for Ubuntu Linux, bringing CipherLynx in
 
 ## Verification
 
-Clean Release and Debug+UBSan regression suites: **71/71 each**. Short startup comparisons against v0.3.0: **119/119** original configuration and **116/116** alternate-BIOS LNX cartridges match. Both-BIOS exact framebuffer, stereo PCM and serialized-state/replay comparisons: **238/238 matched**. An additional 18/18 fixed 20-second comparisons across nine selected images and both BIOSes matched. Historical v0.2 title/equivalent startup compatibility remains 119/119 per BIOS and is not a new v0.3.1 gameplay certification. See the repository verification and compatibility documents for methods and limitations.
+Clean Release and Debug+UBSan regression suites: **71/71 each**. Short startup comparisons against v0.3.0: **119/119** original configuration and **116/116** alternate-BIOS LNX cartridges match. Both-BIOS exact framebuffer, stereo PCM and serialized-state/replay comparisons: **238/238 matched**. An additional 18/18 fixed 20-second comparisons across nine selected images and both BIOSes matched. Historical v0.2 title/equivalent startup compatibility remains 119/119 per BIOS and is not a new v0.3.1 gameplay certification. See [release verification](V031_VERIFICATION.md) and [game compatibility](COMPATIBILITY.md) for methods and limitations.
 
 Virtual X11 desktop checks use synthetic media and dummy audio. Physical controllers, actual audio devices, native window managers/high-DPI and extended gameplay still require testing.
 
