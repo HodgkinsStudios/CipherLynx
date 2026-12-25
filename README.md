@@ -29,6 +29,8 @@ CipherLynx is an independent Atari Lynx and Lynx II emulator for Linux, develope
 
 v0.3.1 is an experimental frontend-focused pre-release. Startup milestones and deterministic comparisons do not certify complete gameplay or cycle-exact hardware behavior.
 
+**Platform support:** Linux (available), Windows and macOS (coming soon).
+
 ## What's new in 0.3.1
 
 - CipherNES-style desktop with shared theme tokens, optional Cairo system fonts, Light/Dark/System appearance and persistent status-bar settings.
