@@ -1,10 +1,12 @@
-# CipherLynx — ROM compatibility
+# CipherLynx — Game compatibility
 
-> v0.3.1 frontend update: this chart preserves the original v0.2 startup milestone measurements. The v0.3 state replay sweep is a separate short-duration check; it does not supersede the chart or establish full gameplay.
+[Documentation index](README.md) · [Project README](../README.md)
+
+> v0.3.1 frontend update: this chart preserves the original v0.2 startup milestone measurements. The v0.3 state replay verification is a separate short-duration check; it does not supersede the chart or establish full gameplay.
 
 ## v0.3.1 comparison
 
-The v0.3.1 short startup comparison found no differences versus v0.3.0 across all 119 runnable images (116 LNX cartridges and three BS93 programs). The two firmware files are not games. The 116 LNX cartridges also matched with the distinct alternate BIOS; see [V031_VERIFICATION.md](V031_VERIFICATION.md) for scope and results. CP006 repeated the 238 exact state-replay comparisons and matched 18/18 fixed 20-second runs (nine selected images × two BIOSes). These probes do not replace the historical title-screen milestone chart below.
+The v0.3.1 short startup comparison found no differences versus v0.3.0 across all 119 runnable images (116 LNX cartridges and three BS93 programs). The two firmware files are not games. The 116 LNX cartridges also matched with the distinct alternate BIOS; see [V031_VERIFICATION.md](V031_VERIFICATION.md) for scope and results. The v0.3.1 verification repeated the 238 exact state-replay comparisons and matched 18/18 fixed 20-second runs (nine selected images × two BIOSes). These probes do not replace the historical title-screen milestone chart below.
 
 ## Historical v0.2 startup results
 
@@ -13,7 +15,7 @@ The v0.3.1 short startup comparison found no differences versus v0.3.0 across al
 | Original BIOS | 119 | 0 |
 | Alternate BIOS | 119 | 0 |
 
-**119/119 (100%) observed title-screen or equivalent startup compatibility with either firmware dump.** Load a genuine 512-byte Atari Lynx BIOS for normal game use. This public compatibility report covers both supplied firmware variants (238 fresh firmware-backed launches). Two BIOS files in the collection are firmware, not game entries. Alternate dumps, demos and prototypes are counted separately.
+**119/119 (100%) observed title-screen or equivalent startup compatibility with either firmware dump.** Load a genuine 512-byte Atari Lynx BIOS for normal game use. This public compatibility report covers both supplied firmware variants (238 fresh firmware-backed launches). Two BIOS files in the collection are firmware, not game entries. Alternate dumps, demos and prototypes are counted separately. The collection is not exhaustive; additional releases, revisions and homebrew may remain untested. BS93 programs launch without BIOS.
 
 ## Method
 
