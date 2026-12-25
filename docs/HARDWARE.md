@@ -1,6 +1,8 @@
-# Hardware implementation and accuracy
+# CipherLynx — Hardware implementation and limitations
 
-CipherLynx 0.2 is an experimental low-level emulator. Startup compatibility is not a measurement of cycle accuracy or full gameplay. Hardware implementation status below reflects the current source; no arbitrary completeness percentage is assigned.
+[Documentation index](README.md) · [Project README](../README.md)
+
+This subsystem assessment originates from v0.2; v0.3.1 retained hardware execution behavior. CipherLynx is an experimental low-level emulator. See [hardware accuracy](ACCURACY.md) for current recorded verification. Startup compatibility is not a measurement of cycle accuracy or full gameplay. Hardware implementation status below reflects the current source; no arbitrary completeness percentage is assigned.
 
 | Subsystem | Implemented | Remaining limitations |
 |---|---|---|
