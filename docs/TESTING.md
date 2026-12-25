@@ -1,6 +1,8 @@
-# Testing CipherLynx 0.3.1
+# CipherLynx — Testing and reproduction
 
-Internal tests establish behavior for checked cases, not full console accuracy. See [compatibility](COMPATIBILITY.md) for the release sweep and [hardware](HARDWARE.md) for physical verification gaps.
+[Documentation index](README.md) · [Project README](../README.md)
+
+Internal tests establish behavior for checked cases, not full console accuracy. See [compatibility](COMPATIBILITY.md) for historical startup results and [hardware](HARDWARE.md) for physical verification gaps.
 
 ## Automated regressions
 
@@ -13,7 +15,7 @@ Python 3 and developer tools must be enabled for the two Python integration test
 
 The v0.3 `v03_state_history_movie_capture` case adds state round-trip/replay and corrupt/mismatched state rejection, rewind/stereo sample order, movie encoding, raw RAM/mix controls, PNG and AVI checks. The v0.3 directional test covers standard SDL controller buttons, raw joystick hats, diagonal input, digital priority, analog fallback, all display rotations and gamepad-only inversion. Physical gamepads still require testing. Historical v0.2 compatibility results remain in the original chart.
 
-## Reproduce the compatibility sweep
+## Reproduce compatibility testing
 
 Extract the user-supplied collection into a private flat directory; keep the 512-byte BIOS dumps outside the repository. Run:
 
