@@ -1,4 +1,6 @@
-# v0.3.1 frontend port — CipherNES reference
+# CipherLynx — Frontend implementation history
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 The supplied CipherNES v1.3 source is the implementation reference. `src/frontend/ui/DesktopStyle.hpp` adapts its theme tokens, system theme detection and bounded optional Cairo texture cache; `DesktopScreens.hpp` adapts categorized preferences and keyboard shortcuts. SDL2 and GTK3 remain dynamically loaded, and the original bitmap font remains a fallback. The core public API, Lynx-specific settings, host feature implementation and original branding remain independent. `src/common/DataDirectory.hpp` centralizes data-root selection for core and frontend. See [USER_GUIDE.md](USER_GUIDE.md) and [V031_VERIFICATION.md](V031_VERIFICATION.md).
 
