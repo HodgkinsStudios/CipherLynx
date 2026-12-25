@@ -2,7 +2,7 @@
   <img src="assets/branding/cipherlynx-logo.png" width="144" alt="CipherLynx logo" />
 </p>
 <h1 align="center">CipherLynx</h1>
-<p align="center"><strong>Atari Lynx emulation for Linux</strong><br />Independent C++17 core · SDL2 desktop frontend · Reproducible hardware testing</p>
+<p align="center"><strong>Atari Lynx emulation for Linux</strong><br />C++17 / SDL2</p>
 <p align="center">
   <a href="https://github.com/HodgkinsStudios/CipherLynx/releases/tag/v0.3.1"><img alt="Pre-release v0.3.1" src="https://img.shields.io/badge/version-v0.3.1-2563eb?style=flat-square" /></a>
   <img alt="Linux x86-64" src="https://img.shields.io/badge/platform-Linux%20x86--64-475569?style=flat-square" />
@@ -14,47 +14,38 @@
   <a href="https://github.com/HodgkinsStudios/CipherLynx/releases/tag/v0.3.1"><strong>Download</strong></a> ·
   <a href="docs/USER_GUIDE.md">User guide</a> ·
   <a href="docs/BUILDING.md">Build from source</a> ·
-  <a href="#documentation">Documentation</a> ·
+  <a href="docs/README.md">Documentation</a> ·
   <a href="CHANGELOG.md">Release notes</a> ·
   <a href="#compatibility">Compatibility</a>
 </p>
 
 ## Overview
 
-CipherLynx is an independent Atari Lynx and Lynx II emulator for Linux, developed by HodgkinsStudios with a C++17 hardware core and an SDL2 desktop interface. It emphasizes low-level hardware behavior, reproducible testing and compatibility rather than game-specific workarounds.
+CipherLynx is an Atari Lynx and Lynx II emulator for Linux written in C++17 with an SDL2 desktop frontend. Its standalone hardware core exposes a versioned C ABI.
 
 | Startup compatibility (v0.2) | Regression tests (v0.3.1) | State and output comparisons (v0.3.1) |
 | :---: | :---: | :---: |
 | **119 / 119 (100%)** | **71 / 71** | **238 / 238** |
 
-v0.3.1 is an experimental frontend-focused pre-release. Startup milestones and deterministic comparisons do not certify complete gameplay or cycle-exact hardware behavior.
+**Source version:** v0.3.1 (experimental prerelease).
 
 **Platform support:** Linux (available), Windows and macOS (coming soon).
 
-## What's new in 0.3.1
+Startup results are historical. Deterministic comparisons do not establish full-game playability or cycle accuracy.
 
-- CipherNES-style desktop with shared theme tokens, optional Cairo system fonts, Light/Dark/System appearance and persistent status-bar settings.
-- Six compact menus, categorized preferences, keyboard menu navigation and updated controller, hardware, cheat and About panels.
-- Preserved rotation, both Lynx hardware profiles, save states, rewind, fast-forward, TAS, RAM cheats, stereo audio, PNG screenshots and AVI recording.
-- Unified XDG-aware application-data paths across the frontend and core, preserving existing filenames and formats.
-- No changes to hardware execution or state encoding; public C ABI v1 and all 46 exported functions are retained.
+## Release highlights — v0.3.1
+
+- Updated SDL2 desktop with System, Light and Dark themes and optional Cairo text rendering.
+- Unified preferences, keyboard menu navigation and controller configuration.
+- Preserved rotation, Lynx I and II profiles, save states, rewind, TAS, cheats and recording.
+- Unified XDG-aware application data storage while preserving existing filenames and formats.
+- Retained hardware execution, state encoding and all 46 public C ABI v1 functions.
 
 [Release notes](docs/RELEASE.md) · [Changelog](CHANGELOG.md) · [Verification report](docs/V031_VERIFICATION.md)
 
 ## Desktop experience
 
-Six compact menus, unified preferences, flexible keyboard and gamepad remapping, native GTK3 file dialogs, automatic and manual screen rotation, five save-state slots, rewind, TAS, screenshots and AVI capture.
-
-| Menu | Functions |
-|---|---|
-| File | Open ROM, import Lynx BIOS and quit |
-| Emulation | Pause, reset, save/load states and speed selection |
-| View | Windowed/fullscreen/stretched modes, rotation, screenshots and status bar |
-| Settings | Preferences, controller configuration, Lynx model and audio channels |
-| Tools | AVI recording, TAS and RAM cheats |
-| Help | Keyboard shortcuts and About CipherLynx |
-
-[User guide](docs/USER_GUIDE.md) · [Frontend port](docs/FRONTEND_PORT.md)
+The SDL2 frontend supports configurable controllers, native file dialogs, automatic and manual rotation, fullscreen modes, save states, rewind, TAS and recording. See the [user guide](docs/USER_GUIDE.md) for configuration and controls.
 
 ## Compatibility
 
@@ -65,7 +56,7 @@ Six compact menus, unified preferences, flexible keyboard and gamepad remapping,
 | **Total runnable images** | **119** | **119** |
 | **PASS share** | **100.00%** | **100.00%** |
 
-The tested collection contains 116 cartridges and three BS93 programs, including alternate dumps, prototypes and demos. Two additional firmware entries are excluded from the game totals. A PASS indicates a recognizable title, menu, gameplay or equivalent demo/diagnostic startup milestone, not a full playthrough.
+The tested collection contains 116 cartridges and three BS93 programs, including alternate dumps, prototypes and demos. Two additional firmware entries are excluded from the game totals. The collection is not exhaustive; additional releases, revisions and homebrew may remain untested. All compatibility percentages refer to this collection only. A PASS indicates a recognizable title, menu, gameplay or equivalent demo/diagnostic startup milestone, not a full playthrough.
 
 ### v0.3.1 regression comparisons
 
@@ -90,6 +81,8 @@ These are deterministic comparisons against v0.3.0 and do not replace the histor
 | Public C ABI symbols versus v0.3.0 | **46 / 46 preserved** |
 
 The historical v0.2 Release and Debug+UBSan suites passed 68/68 tests each. Current hardware diagnostics cover CPU, Mikey, Suzy, cartridge, rendering and state behavior. The sprite workloads use published video and collision CRCs; they are internal reconstructions, not original external hardware test-ROM executions. These results do not constitute an overall hardware accuracy percentage.
+
+The [accuracy documentation](docs/ACCURACY.md) identifies the diagnostic sources, test scope and reproduction procedures. A comprehensive scored external diagnostic ROM register has not been established.
 
 [Hardware implementation and limitations](docs/HARDWARE.md) · [Testing and reproduction](docs/TESTING.md)
 
@@ -143,9 +136,7 @@ The shared library is `libCipherLynxCore.so.1`; its public header is `include/ci
 | Open ROM / keyboard menu navigation | Ctrl+O / Ctrl+F1 |
 | Configure keyboard or controller | Settings → Controller Configuration |
 
-Default runtime data is stored under `~/.local/share/HodgkinsStudios/CipherLynx/`, including BIOS, EEPROM, configuration, states, screenshots, videos, TAS and cheats. A valid absolute `XDG_DATA_HOME` overrides the default. Custom AVI folders and explicit CLI output paths remain supported.
-
-If both controller D-pad axes are reversed, use **Settings → Invert Gamepad Directions**. The setting persists and does not affect keyboard controls. The digital D-pad takes priority over the left stick when pressed. See the [user guide](docs/USER_GUIDE.md) for the complete controls and storage details.
+If both controller D-pad axes are reversed, use **Settings → Invert Gamepad Directions**. The setting persists and does not affect keyboard controls. The digital D-pad takes priority over the left stick when pressed. See the [user guide](docs/USER_GUIDE.md) for configuration, save file locations and complete controls.
 
 ## Known limitations
 
@@ -166,6 +157,8 @@ If both controller D-pad axes are reversed, use **Settings → Invert Gamepad Di
 | [Release notes](docs/RELEASE.md) | [Compatibility](docs/COMPATIBILITY.md) |
 | [Changelog](CHANGELOG.md) | [Testing](docs/TESTING.md) |
 | [Release procedure](docs/RELEASING.md) | [v0.3.1 verification](docs/V031_VERIFICATION.md) |
+
+See the [documentation index](docs/README.md) for additional technical references.
 
 ## Reporting issues
 
