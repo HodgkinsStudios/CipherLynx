@@ -1,4 +1,6 @@
-# CipherLynx — Ubuntu build and development guide
+# CipherLynx — Build and installation
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 **Project:** HodgkinsStudios CipherLynx | **Release:** v0.3.1 (experimental frontend update)
 
