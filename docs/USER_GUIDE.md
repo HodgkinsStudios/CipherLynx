@@ -1,6 +1,8 @@
-# CipherLynx v0.3.1 — Desktop guide
+# CipherLynx — User guide
 
-Build and launch using `./build_emulator.sh` and `./build/emulator/CipherLynx`. The SDL2-rendered desktop follows CipherNES, using native GTK3 file/folder dialogs. It is a Linux desktop application.
+[Documentation index](README.md) · [Project README](../README.md)
+
+Build and launch using `./build_emulator.sh` and `./build/emulator/CipherLynx`. The SDL2 desktop uses native GTK3 file and folder dialogs. It is a Linux desktop application.
 
 ## Menus
 
