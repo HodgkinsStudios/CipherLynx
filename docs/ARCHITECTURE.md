@@ -1,4 +1,6 @@
-# CipherLynx — Architecture
+# CipherLynx — Core architecture
+
+[Documentation index](README.md) · [Project README](../README.md)
 
 
 **Version:** v0.3.1 experimental frontend update · **Primary environment:** C++17 / Ubuntu Linux
